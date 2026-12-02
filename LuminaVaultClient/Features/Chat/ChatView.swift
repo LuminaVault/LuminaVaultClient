@@ -802,10 +802,10 @@ struct ChatView: View {
             }
             // The marker must not tell the model the photo is in the vault
             // when the upload failed.
-            viewModel.attach(
-                name: name,
-                text: saved ? "[Photo added to your vault: \(name)]" : "[Photo attached: \(name), not saved to the vault]"
-            )
+            let marker = saved
+                ? "[Photo added to your vault: \(name)]"
+                : "[Photo attached: \(name), not saved to the vault]"
+            viewModel.attach(name: name, text: marker)
         }
     }
 
