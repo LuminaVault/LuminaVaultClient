@@ -67,7 +67,7 @@ final class MultimodalCaptureViewModelTests: XCTestCase {
         let createdIDs = await client.createdFileItemIDs()
         XCTAssertTrue(createdIDs.isEmpty, "markdown must not open an ingestion batch")
         XCTAssertNil(viewModel.latestBatch)
-        XCTAssertEqual(viewModel.importedNotes.map(\.path), ["inbox/The-Lore.md"])
+        XCTAssertEqual(viewModel.importedNotes.map(\.path), ["inbox/The Lore.md"], "spaces are kept since server #196")
         XCTAssertTrue(viewModel.selectedNotes.isEmpty)
         XCTAssertNil(viewModel.errorMessage)
     }
