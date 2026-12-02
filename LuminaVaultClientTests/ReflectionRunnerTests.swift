@@ -133,6 +133,16 @@ final class ReflectionRunnerTests: XCTestCase {
         XCTAssertEqual(ReflectionRunner.slugify(long).count, 40)
     }
 
+    func testSlugifyCutNeverEndsOnADash() {
+        let long = String(repeating: "a", count: 39) + " bcd"
+        XCTAssertEqual(ReflectionRunner.slugify(long), String(repeating: "a", count: 39))
+    }
+
+    func testSlugifyPunctuationOnlyBecomesUntitled() {
+        XCTAssertEqual(ReflectionRunner.slugify("?!…"), "untitled")
+        XCTAssertEqual(ReflectionRunner.slugify("🚀"), "untitled")
+    }
+
     func testSlugifyEmptyInputBecomesUntitled() {
         XCTAssertEqual(ReflectionRunner.slugify(""), "untitled")
         XCTAssertEqual(ReflectionRunner.slugify("   "), "untitled")

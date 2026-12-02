@@ -17,9 +17,9 @@ nonisolated struct ImportedNote: Equatable, Sendable {
 /// `blocked_capability`), so text files skip it and go straight to
 /// `POST /v1/vault/files?note=true`: the server writes the memory, embedding,
 /// chunks and wikilinks in that call. The file keeps its own name, made legal
-/// for the server's `SanitizePath`, and the write is create-only, so a name
-/// that is already taken gets a `-2`, `-3`, ... suffix instead of replacing
-/// that note. Mirrors `importTextNote` on the web.
+/// for the server's `SanitizePath` by `VaultName`, and the write is
+/// create-only, so a name that is already taken gets a `-2`, `-3`, ... suffix
+/// instead of replacing that note. Mirrors `importTextNote` on the web.
 nonisolated struct MarkdownNoteImporter: Sendable {
     static let textExtensions: Set<String> = ["md", "markdown", "txt"]
     static let maxAttempts = 20
@@ -37,53 +37,13 @@ nonisolated struct MarkdownNoteImporter: Sendable {
         textExtensions.contains(url.pathExtension.lowercased())
     }
 
-    /// The server's `SanitizePath` allows letters, marks, numbers, `.`, `_`
-    /// and `-` in a segment and refuses anything else with a 400, so every
-    /// other run of characters becomes one `-`. `attempt` > 1 adds a suffix.
+    /// The file's own name, made legal by `VaultName` (spaces are kept since
+    /// server #196), with a lowercase extension, `md` when it has none, and a
+    /// `-<attempt>` suffix when `attempt` > 1.
     static func noteName(_ fileName: String, attempt: Int = 1) -> String {
-        let url = URL(fileURLWithPath: fileName)
-        let rawExtension = url.pathExtension
+        let (stem, rawExtension) = VaultName.parts(fileName, fallback: "note")
         let ext = rawExtension.isEmpty ? "md" : rawExtension.lowercased()
-        let base = rawExtension.isEmpty ? fileName : String(fileName.dropLast(rawExtension.count + 1))
-
-        var stem = ""
-        var lastWasDash = false
-        for scalar in base.precomposedStringWithCanonicalMapping.unicodeScalars {
-            if isAllowed(scalar) {
-                stem.unicodeScalars.append(scalar)
-                lastWasDash = scalar == "-"
-            } else if !lastWasDash {
-                stem.append("-")
-                lastWasDash = true
-            }
-        }
-        let trim: (Character) -> Bool = { $0 == "-" || $0 == "." }
-        stem = String(stem.drop(while: trim))
-        while let last = stem.last, trim(last) {
-            stem.removeLast()
-        }
-        stem = String(stem.prefix(120))
-        while let last = stem.last, trim(last) {
-            stem.removeLast()
-        }
-        if stem.isEmpty {
-            stem = "note"
-        }
         return attempt > 1 ? "\(stem)-\(attempt).\(ext)" : "\(stem).\(ext)"
-    }
-
-    private static func isAllowed(_ scalar: Unicode.Scalar) -> Bool {
-        if scalar == "." || scalar == "_" || scalar == "-" {
-            return true
-        }
-        switch scalar.properties.generalCategory {
-        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
-             .nonspacingMark, .spacingMark, .enclosingMark,
-             .decimalNumber, .letterNumber, .otherNumber:
-            return true
-        default:
-            return false
-        }
     }
 
     func importNote(data: Data, fileName: String, spaceID: UUID?) async throws -> ImportedNote {

@@ -119,9 +119,13 @@ final class ReflectionRunner {
                 lastWasDash = true
             }
         }
-        if slug.hasSuffix("-") { slug.removeLast() }
-        if slug.isEmpty { return "untitled" }
-        return String(slug.prefix(40))
+        // Cut first, then trim: a cut can end on a dash. "untitled" when
+        // nothing is left, so the name is never a bare `-.md`.
+        slug = String(slug.prefix(40))
+        while slug.hasSuffix("-") {
+            slug.removeLast()
+        }
+        return slug.isEmpty ? "untitled" : slug
     }
 
     private static func message(for error: Error) -> String {

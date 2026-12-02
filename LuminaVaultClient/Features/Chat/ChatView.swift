@@ -786,15 +786,26 @@ struct ChatView: View {
                 return
             }
             let name = "photo-\(Int(Date().timeIntervalSince1970)).jpg"
+            var saved = false
             if let vaultUploadClient {
-                _ = try? await vaultUploadClient.uploadAsset(
-                    data: data,
-                    contentType: "image/jpeg",
-                    relativePath: "uploads/\(name)",
-                    spaceID: nil
-                )
+                do {
+                    _ = try await vaultUploadClient.uploadAsset(
+                        data: data,
+                        contentType: "image/jpeg",
+                        relativePath: "uploads/\(name)",
+                        spaceID: nil
+                    )
+                    saved = true
+                } catch {
+                    reportVaultSaveFailure(name, error)
+                }
             }
-            viewModel.attach(name: name, text: "[Photo added to your vault: \(name)]")
+            // The marker must not tell the model the photo is in the vault
+            // when the upload failed.
+            let marker = saved
+                ? "[Photo added to your vault: \(name)]"
+                : "[Photo attached: \(name), not saved to the vault]"
+            viewModel.attach(name: name, text: marker)
         }
     }
 
@@ -810,22 +821,39 @@ struct ChatView: View {
 
     private func uploadToVault(_ url: URL) {
         guard let vaultUploadClient else { return }
-        let name = url.lastPathComponent
+        // The raw file name can be NFD or hold `(1)`, `'`, `&` or U+202F,
+        // which the server refuses with a 400; `VaultName` makes it legal.
+        let name = VaultName.clean(url.lastPathComponent)
         let contentType = Self.uploadContentType(for: url.pathExtension.lowercased())
         Task {
             // The read used to run inline on the main actor, so picking a
             // large PDF blocked the UI for the whole of `Data(contentsOf:)`.
             // It happens off-actor now; only the upload call comes back.
-            guard let data = await Self.readSecurityScoped(url) else { return }
-            // Best-effort: a vault allowlist rejection (e.g. .txt) leaves
-            // the staged text intact, so the turn still carries the file.
-            _ = try? await vaultUploadClient.uploadAsset(
-                data: data,
-                contentType: contentType,
-                relativePath: "uploads/\(name)",
-                spaceID: nil
-            )
+            guard let data = await Self.readSecurityScoped(url) else {
+                showAttachmentError("Couldn't read \(name) to save it to your vault.")
+                return
+            }
+            // The staged text is already on the turn, so a refusal (an
+            // extension the vault doesn't take, a full quota) only costs the
+            // vault copy, and the user is told so instead of it vanishing.
+            do {
+                _ = try await vaultUploadClient.uploadAsset(
+                    data: data,
+                    contentType: contentType,
+                    relativePath: "uploads/\(name)",
+                    spaceID: nil
+                )
+            } catch {
+                reportVaultSaveFailure(name, error)
+            }
         }
+    }
+
+    /// Tells the user an attachment is on the turn but not in the vault.
+    private func reportVaultSaveFailure(_ name: String, _ error: Error) {
+        guard !APIError.isBenignCancellation(error) else { return }
+        let reason = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        showAttachmentError("\(name) is attached but wasn't saved to your vault: \(reason)")
     }
 
     /// Reads a security-scoped URL off the main actor. The scope is claimed

@@ -10,11 +10,20 @@ final class MarkdownNoteImporterTests: XCTestCase {
             "The_Last_Light_Universe_Bible_v0.1.md"
         )
         XCTAssertEqual(MarkdownNoteImporter.noteName("café.md"), "café.md")
+        // Spaces are legal inside a segment since server #196.
+        XCTAssertEqual(MarkdownNoteImporter.noteName("My Note.md"), "My Note.md")
+        // NFD, as iOS hands out file names, is stored as NFC.
+        XCTAssertEqual(
+            Array(MarkdownNoteImporter.noteName("cafe\u{301}.md").unicodeScalars),
+            Array("caf\u{E9}.md".unicodeScalars)
+        )
     }
 
     func testNoteNameReplacesWhatSanitizePathRefuses() {
-        XCTAssertEqual(MarkdownNoteImporter.noteName("My Note [draft].md"), "My-Note-draft.md")
-        XCTAssertEqual(MarkdownNoteImporter.noteName("Plans 🚀 2027.markdown"), "Plans-2027.markdown")
+        XCTAssertEqual(MarkdownNoteImporter.noteName("My Note [draft].md"), "My Note -draft.md")
+        XCTAssertEqual(MarkdownNoteImporter.noteName("Plans 🚀 2027.markdown"), "Plans - 2027.markdown")
+        XCTAssertEqual(MarkdownNoteImporter.noteName(" padded .md"), "padded.md")
+        XCTAssertEqual(MarkdownNoteImporter.noteName("notes"), "notes.md")
         XCTAssertEqual(MarkdownNoteImporter.noteName("README.MD"), "README.md")
         XCTAssertEqual(MarkdownNoteImporter.noteName(".hidden.md"), "hidden.md")
         XCTAssertEqual(MarkdownNoteImporter.noteName("🚀.md"), "note.md")
