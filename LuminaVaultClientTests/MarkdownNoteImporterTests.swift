@@ -13,7 +13,10 @@ final class MarkdownNoteImporterTests: XCTestCase {
         // Spaces are legal inside a segment since server #196.
         XCTAssertEqual(MarkdownNoteImporter.noteName("My Note.md"), "My Note.md")
         // NFD, as iOS hands out file names, is stored as NFC.
-        XCTAssertEqual(MarkdownNoteImporter.noteName("cafe\u{301}.md"), "caf\u{E9}.md")
+        XCTAssertEqual(
+            Array(MarkdownNoteImporter.noteName("cafe\u{301}.md").unicodeScalars),
+            Array("caf\u{E9}.md".unicodeScalars)
+        )
     }
 
     func testNoteNameReplacesWhatSanitizePathRefuses() {

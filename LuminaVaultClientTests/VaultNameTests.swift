@@ -73,7 +73,11 @@ final class VaultNameTests: XCTestCase {
             let cleaned = VaultName.clean(input)
             XCTAssertTrue(cleaned.unicodeScalars.allSatisfy(VaultName.isAllowed), "\(input) -> \(cleaned)")
             XCTAssertFalse(cleaned.hasPrefix(" ") || cleaned.hasSuffix(" "), "\(input) -> \(cleaned)")
-            XCTAssertEqual(cleaned, cleaned.precomposedStringWithCanonicalMapping, input)
+            XCTAssertEqual(
+                Array(cleaned.unicodeScalars),
+                Array(cleaned.precomposedStringWithCanonicalMapping.unicodeScalars),
+                input
+            )
         }
     }
 

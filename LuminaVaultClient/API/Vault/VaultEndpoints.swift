@@ -114,10 +114,12 @@ nonisolated enum VaultEndpoints {
         }
     }
 
-    /// `path?query`, with `+` escaped too: URLComponents leaves it alone and
-    /// the server's query parser reads it as a space. Spaces are legal in a
-    /// vault path since server #196, so a bare `+` in `a+b.md` would no
-    /// longer fail: it would quietly name `a b.md`, a different file.
+    /// `path?query`, with `+` escaped too. URLComponents leaves it alone. The
+    /// server's own parser (`wire.QueryValue`, Hummingbird's rule) keeps a
+    /// bare `+` as `+`, so it does not need this; a form-style decoder
+    /// (`url.Values`, a proxy) reads `+` as a space, and since server #196 a
+    /// space is legal in a vault path, so `a+b.md` would quietly name
+    /// `a b.md` there instead of failing. `%2B` means `+` to both.
     static func withQuery(_ path: String, _ items: [URLQueryItem]) -> String {
         var comps = URLComponents()
         comps.path = path

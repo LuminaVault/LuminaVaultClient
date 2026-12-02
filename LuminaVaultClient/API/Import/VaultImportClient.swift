@@ -89,10 +89,10 @@ struct VaultImportHTTPClient: VaultImportClientProtocol {
             URLQueryItem(name: "dryRun", value: dryRun ? "true" : "false"),
             URLQueryItem(name: "onConflict", value: onConflict),
         ]
-        // URLComponents leaves "+" alone, and the server's query parser
-        // reads it as a space: "C++ notes" would arrive as "C   notes", and
-        // the server would make a new Space by that name instead of using
-        // the one picked.
+        // URLComponents leaves "+" alone. The server's parser
+        // (`wire.QueryValue`) keeps a bare "+", but a form-style decoder
+        // reads it as a space, so "C++ notes" would arrive as "C   notes".
+        // "%2B" means "+" to both.
         comps.percentEncodedQuery = comps.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return comps.string ?? fallback
     }
