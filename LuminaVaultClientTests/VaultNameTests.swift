@@ -76,7 +76,7 @@ final class VaultNameTests: XCTestCase {
             XCTAssertEqual(
                 Array(cleaned.unicodeScalars),
                 Array(cleaned.precomposedStringWithCanonicalMapping.unicodeScalars),
-                input
+                input,
             )
         }
     }
