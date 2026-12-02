@@ -786,6 +786,7 @@ struct ChatView: View {
                 return
             }
             let name = "photo-\(Int(Date().timeIntervalSince1970)).jpg"
+            var saved = false
             if let vaultUploadClient {
                 do {
                     _ = try await vaultUploadClient.uploadAsset(
@@ -794,11 +795,17 @@ struct ChatView: View {
                         relativePath: "uploads/\(name)",
                         spaceID: nil
                     )
+                    saved = true
                 } catch {
                     reportVaultSaveFailure(name, error)
                 }
             }
-            viewModel.attach(name: name, text: "[Photo added to your vault: \(name)]")
+            // The marker must not tell the model the photo is in the vault
+            // when the upload failed.
+            viewModel.attach(
+                name: name,
+                text: saved ? "[Photo added to your vault: \(name)]" : "[Photo attached: \(name), not saved to the vault]"
+            )
         }
     }
 
