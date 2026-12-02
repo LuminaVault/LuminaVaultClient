@@ -1,6 +1,6 @@
 import Foundation
-@testable import LuminaVaultClient
 import XCTest
+@testable import LuminaVaultClient
 
 /// Vault names and paths against the server's rules since server Go #196:
 /// letters, marks, numbers, `.`, `_`, `-` and inner U+0020 in a segment,
