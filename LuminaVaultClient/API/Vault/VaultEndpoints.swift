@@ -114,8 +114,10 @@ nonisolated enum VaultEndpoints {
         }
     }
 
-    /// `path?query`, with `+` escaped too: URLComponents leaves it alone and a
-    /// server form-decoder would read it as a space.
+    /// `path?query`, with `+` escaped too: URLComponents leaves it alone and
+    /// the server's query parser reads it as a space. Spaces are legal in a
+    /// vault path since server #196, so a bare `+` in `a+b.md` would no
+    /// longer fail: it would quietly name `a b.md`, a different file.
     static func withQuery(_ path: String, _ items: [URLQueryItem]) -> String {
         var comps = URLComponents()
         comps.path = path
@@ -165,9 +167,22 @@ nonisolated enum VaultEndpoints {
         }
         var method: HTTPMethod { .delete }
 
+        /// Percent-encodes each segment of a vault path for the files
+        /// catch-all, which the server decodes once per segment (server #196).
+        /// A space is `%20`; `?`, `#` and `%` are escaped so they stay in the
+        /// name. The path is sent as given, not NFC-normalised: a file stored
+        /// in NFD before that rule is found only by its exact bytes.
+        ///
+        /// A `.` or `..` segment is sent as `%2E` / `%2E%2E`. Left bare,
+        /// `URL(string:relativeTo:)` resolves it away, and `a/../b.md` would
+        /// quietly name `b.md`; escaped, the server refuses it as illegal.
         static func escape(_ raw: String) -> String {
-            raw.split(separator: "/").map {
-                $0.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0)
+            raw.split(separator: "/").map { segment -> String in
+                switch segment {
+                case ".": "%2E"
+                case "..": "%2E%2E"
+                default: segment.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String(segment)
+                }
             }.joined(separator: "/")
         }
     }

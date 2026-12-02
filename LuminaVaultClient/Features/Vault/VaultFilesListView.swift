@@ -81,7 +81,9 @@ struct VaultFilesListView: View {
                    presenting: fileToRename) { file in
                 TextField("New path", text: $renameInput)
                 Button("Move") {
-                    let target = renameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    // Per segment: the server refuses a space at either end
+                    // of one, so `notes / My Note.md` would be a 400.
+                    let target = VaultName.trimSegments(renameInput)
                     if !target.isEmpty {
                         Task { await vm.move(file: file, newPath: target) }
                     }

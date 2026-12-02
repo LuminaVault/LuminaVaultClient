@@ -65,21 +65,34 @@ final class InsightDetailViewModel {
         }
     }
 
+    /// `insights/<slug>.md`: the headline lowercased, each run of anything but
+    /// letters and numbers as one `-`, at most 40 characters, and `insight`
+    /// when nothing is left. A bare `insights/.md` has no extension to the
+    /// server (a dot file), so it was a 400.
+    nonisolated static func savePath(headline: String) -> String {
+        let dash = CharacterSet(charactersIn: "-")
+        var slug = ""
+        for ch in headline.lowercased() {
+            if ch.isLetter || ch.isNumber {
+                slug.append(ch)
+            } else if !slug.hasSuffix("-") {
+                slug.append("-")
+            }
+        }
+        slug = String(slug.trimmingCharacters(in: dash).prefix(40)).trimmingCharacters(in: dash)
+        return "insights/\(slug.isEmpty ? "insight" : slug).md"
+    }
+
     func save() async {
         isSaving = true
         defer { isSaving = false }
         let markdown = "# \(insight.headline)\n\n\(insight.summary)\n"
         guard let data = markdown.data(using: .utf8) else { return }
-        let slug = insight.headline
-            .lowercased()
-            .map { $0.isLetter || $0.isNumber ? $0 : "-" }
-            .reduce(into: "") { $0.append($1) }
-            .prefix(40)
         do {
             _ = try await uploadClient.uploadNote(
                 data: data,
                 contentType: "text/markdown",
-                relativePath: "insights/\(slug).md",
+                relativePath: Self.savePath(headline: insight.headline),
                 spaceID: nil,
                 metadata: nil,
             )
