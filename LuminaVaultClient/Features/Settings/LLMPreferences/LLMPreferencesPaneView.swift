@@ -168,26 +168,31 @@ struct LLMPreferencesPaneView: View {
         }
     }
 
+    /// The policy is saved on the router profile, so there is nothing to pick
+    /// for until one has loaded.
+    @ViewBuilder
     private var routingPolicySection: some View {
-        Section {
-            Picker("Policy", selection: Binding(
-                get: { viewModel.routingPolicy },
-                set: { viewModel.selectRoutingPolicy($0) }
-            )) {
-                ForEach(selectablePolicies, id: \.self) { policy in
-                    // Auto (Smart) is the server default — flag it so users
-                    // who wandered in here know which one to pick.
-                    Text(policy == .autoSmart
-                        ? "\(policy.displayName) — Recommended"
-                        : policy.displayName)
-                        .tag(policy)
+        if viewModel.selectedRouterProfile != nil {
+            Section {
+                Picker("Policy", selection: Binding(
+                    get: { viewModel.routingPolicy },
+                    set: { viewModel.selectRoutingPolicy($0) }
+                )) {
+                    ForEach(selectablePolicies, id: \.self) { policy in
+                        // Auto (Smart) is the server default — flag it so users
+                        // who wandered in here know which one to pick.
+                        Text(policy == .autoSmart
+                            ? "\(policy.displayName) — Recommended"
+                            : policy.displayName)
+                            .tag(policy)
+                    }
                 }
+                .pickerStyle(.menu)
+            } header: {
+                Text("Auto model selection")
+            } footer: {
+                Text(routingPolicyFooter)
             }
-            .pickerStyle(.menu)
-        } header: {
-            Text("Auto model selection")
-        } footer: {
-            Text(routingPolicyFooter)
         }
     }
 

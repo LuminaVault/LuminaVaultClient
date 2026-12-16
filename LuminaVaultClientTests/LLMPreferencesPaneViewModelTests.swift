@@ -284,6 +284,31 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
         XCTAssertNotEqual(client.putCalls.last?.primaryModel, Self.managedLabel)
     }
 
+    // MARK: Router load
+
+    /// The dashboard is only the month's numbers. Its failure used to drop the
+    /// profiles as well, and Save then discarded a changed policy silently.
+    func testProfilesLoadWhenTheDashboardFails() async {
+        let id = UUID()
+        let profile = RouterProfileDTO(
+            id: id,
+            name: "Default",
+            mode: .managed,
+            defaultAction: RouterActionDTO(routes: [RouterModelRouteDTO(provider: .openRouter, model: "auto")]),
+            revision: 1
+        )
+        let sut = LLMPreferencesPaneViewModel(
+            client: client,
+            providersClient: MockProvidersClient(),
+            routerClient: MockRouterClient(current: profile)
+        )
+
+        await sut.load()
+
+        XCTAssertEqual(sut.selectedRouterProfile?.id, id)
+        XCTAssertNil(sut.routerDashboard)
+    }
+
     // MARK: Router save after a preferences save
 
     /// The preferences PUT bumps the default profile's revision on the server

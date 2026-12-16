@@ -425,16 +425,15 @@ final class LLMPreferencesPaneViewModel {
     private func loadRouter() async {
         guard let routerClient else { return }
         do {
-            async let profiles = routerClient.profiles()
-            async let dashboard = routerClient.dashboard()
-            let (profileResponse, dashboardResponse) = try await (profiles, dashboard)
+            let profileResponse = try await routerClient.profiles()
             routerProfiles = profileResponse.profiles
             selectedRouterProfileID = profileResponse.defaultProfileID
-            routerDashboard = dashboardResponse
             applyRouterProfile()
         } catch {
             // Legacy Intelligence settings remain usable against older servers.
         }
+        // Only the month's numbers: the profiles must load without them.
+        routerDashboard = try? await routerClient.dashboard()
     }
 
     private func applyRouterProfile() {
