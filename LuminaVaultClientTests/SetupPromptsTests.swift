@@ -23,4 +23,13 @@ struct SetupPromptsTests {
         #expect(message.contains("secure credential prompt"))
         #expect(!message.contains("lv_"))
     }
+
+    @Test func assistantExamplesAreAFewQuestions() {
+        #expect((2...3).contains(SetupPrompts.assistantExamples.count))
+        #expect(SetupPrompts.assistantExamples.allSatisfy { $0.hasSuffix("?") })
+    }
+
+    @Test func learnMoreOpensThePublicConnectGuide() {
+        #expect(SetupPrompts.connectGuideURL.absoluteString == "https://app.luminavault.fyi/connect")
+    }
 }

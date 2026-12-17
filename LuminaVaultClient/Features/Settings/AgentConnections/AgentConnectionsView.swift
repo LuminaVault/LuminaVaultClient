@@ -22,6 +22,8 @@ struct AgentConnectionsView: View {
                 issuedSection(issued)
             }
 
+            whatCanItDoSection
+
             if let preview = viewModel.preview {
                 assistantSection(url: preview.url)
             }
@@ -100,7 +102,7 @@ struct AgentConnectionsView: View {
                 }
             }
         }
-        .navigationTitle("Agent connections")
+        .navigationTitle("Connect your AI assistant")
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }
     }
@@ -117,6 +119,23 @@ struct AgentConnectionsView: View {
             get: { connection.access == .readWrite },
             set: { allowed in Task { await viewModel.setAccess(connection, allowed ? .readWrite : .read) } }
         )
+    }
+
+    /// Why connect at all: questions a new, read-only key can already answer,
+    /// and the public guide. No third-party names (App Store copy).
+    private var whatCanItDoSection: some View {
+        Section {
+            ForEach(SetupPrompts.assistantExamples, id: \.self) { example in
+                Text("\u{201C}\(example)\u{201D}")
+            }
+            Link(destination: SetupPrompts.connectGuideURL) {
+                Label("Learn more", systemImage: "arrow.up.right.square")
+            }
+        } header: {
+            Text("What can it do?")
+        } footer: {
+            Text("Ask your AI assistant about your vault in plain words. It looks the answer up in your notes.")
+        }
     }
 
     /// For assistants that build the connection themselves when asked. The
@@ -150,7 +169,7 @@ struct AgentConnectionsView: View {
             }
             Text("3. When it asks, enter the key in its secure prompt.")
         } header: {
-            Text("Connect your AI assistant")
+            Text("Let your assistant set it up")
         } footer: {
             Text("Paste your key only into your assistant's secure credential prompt, never into a chat.")
         }
