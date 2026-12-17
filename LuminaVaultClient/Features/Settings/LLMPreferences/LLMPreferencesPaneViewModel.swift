@@ -431,6 +431,10 @@ final class LLMPreferencesPaneViewModel {
             applyRouterProfile()
         } catch {
             // Legacy Intelligence settings remain usable against older servers.
+            // Drop what an earlier load showed: Save must not write a profile
+            // this load could not read.
+            routerProfiles = []
+            selectedRouterProfileID = nil
         }
         // Only the month's numbers: the profiles must load without them.
         routerDashboard = try? await routerClient.dashboard()
@@ -444,6 +448,12 @@ final class LLMPreferencesPaneViewModel {
         hardBudgetUSD = Double(profile.budget.hardLimitUsdMicros ?? 0) / 1_000_000
         routingPolicy = profile.routingPolicy
         // Apply preset objective weights when selecting a named preset.
+        // The server seeds Auto (Smart) even where it refuses to save it: BYOK
+        // without OpenRouter. Show what Save will write. Not marked dirty, so
+        // opening the pane never asks to save; the next router save stores it.
+        if routingPolicy == .autoSmart, !isAutoRoutingAvailable {
+            routingPolicy = .balanced
+        }
         if let preset = routingPolicy.presetObjective {
             qualityWeight = Double(preset.quality)
             costWeight = Double(preset.cost)

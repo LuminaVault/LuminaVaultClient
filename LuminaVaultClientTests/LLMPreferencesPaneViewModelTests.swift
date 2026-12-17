@@ -75,8 +75,17 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
             self.current = current
         }
 
+        private var profilesError: Error?
+
+        func failProfiles(with error: Error) {
+            profilesError = error
+        }
+
         func profiles() async throws -> RouterProfilesResponse {
-            RouterProfilesResponse(profiles: [current], defaultProfileID: current.id)
+            if let profilesError {
+                throw profilesError
+            }
+            return RouterProfilesResponse(profiles: [current], defaultProfileID: current.id)
         }
 
         func catalog() async throws -> RouterCatalogResponse {
@@ -307,6 +316,83 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
 
         XCTAssertEqual(sut.selectedRouterProfile?.id, id)
         XCTAssertNil(sut.routerDashboard)
+    }
+
+    /// The server seeds Auto (Smart) on every default profile, but refuses to
+    /// save it for BYOK without OpenRouter. Saved as loaded, a router change
+    /// then failed with AUTO_REQUIRES_OPENROUTER after the preferences save.
+    func testAutoSmartLoadsAsBalancedWhereAutoIsUnavailable() async throws {
+        client.stubbedGet = LLMPreferencesGetResponse(
+            mode: .byok,
+            primaryProvider: .anthropic,
+            primaryModel: "claude-opus-4-7",
+            fallbackChain: []
+        )
+        let profile = RouterProfileDTO(
+            id: UUID(),
+            name: "Default",
+            mode: .byok,
+            defaultAction: RouterActionDTO(routes: [RouterModelRouteDTO(provider: .anthropic, model: "claude-opus-4-7")]),
+            routingPolicy: .autoSmart,
+            revision: 1
+        )
+        let router = MockRouterClient(current: profile)
+        let sut = LLMPreferencesPaneViewModel(client: client, providersClient: MockProvidersClient(), routerClient: router)
+
+        await sut.load()
+
+        XCTAssertEqual(sut.routingPolicy, .balanced)
+        XCTAssertFalse(sut.routerDirty)
+        XCTAssertFalse(sut.hasUnsavedChanges)
+
+        sut.updateQualityWeight(60)
+        await sut.save()
+
+        let updates = await router.updates
+        let update = try XCTUnwrap(updates.last)
+        XCTAssertEqual(update.routingPolicy, .balanced)
+    }
+
+    func testAutoSmartStaysWhereAutoIsAvailable() async {
+        let profile = RouterProfileDTO(
+            id: UUID(),
+            name: "Default",
+            mode: .managed,
+            defaultAction: RouterActionDTO(routes: [RouterModelRouteDTO(provider: .openRouter, model: "auto")]),
+            routingPolicy: .autoSmart,
+            revision: 1
+        )
+        let sut = LLMPreferencesPaneViewModel(
+            client: client,
+            providersClient: MockProvidersClient(),
+            routerClient: MockRouterClient(current: profile)
+        )
+
+        await sut.load()
+
+        XCTAssertEqual(sut.routingPolicy, .autoSmart)
+    }
+
+    /// A reload whose profiles call fails must not leave the earlier profiles
+    /// on screen for Save to write back.
+    func testFailedReloadClearsTheProfiles() async {
+        let profile = RouterProfileDTO(
+            id: UUID(),
+            name: "Default",
+            mode: .managed,
+            defaultAction: RouterActionDTO(routes: [RouterModelRouteDTO(provider: .openRouter, model: "auto")]),
+            revision: 1
+        )
+        let router = MockRouterClient(current: profile)
+        let sut = LLMPreferencesPaneViewModel(client: client, providersClient: MockProvidersClient(), routerClient: router)
+        await sut.load()
+        XCTAssertNotNil(sut.selectedRouterProfile)
+
+        await router.failProfiles(with: URLError(.notConnectedToInternet))
+        await sut.load()
+
+        XCTAssertTrue(sut.routerProfiles.isEmpty)
+        XCTAssertNil(sut.selectedRouterProfile)
     }
 
     // MARK: Router save after a preferences save
