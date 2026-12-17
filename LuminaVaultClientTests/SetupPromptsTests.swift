@@ -31,6 +31,6 @@ struct SetupPromptsTests {
     }
 
     @Test func learnMoreOpensThePublicConnectGuide() {
-        #expect(SetupPrompts.connectGuideURL.absoluteString == "https://app.luminavault.fyi/connect")
+        #expect(SetupPrompts.connectGuideURL.absoluteString == "https://app.luminavault.fyi/connect?from=app")
     }
 }

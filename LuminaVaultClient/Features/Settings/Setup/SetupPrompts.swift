@@ -94,5 +94,8 @@ enum SetupPrompts {
     ]
 
     /// The public guide on the web app (its `/connect` page), for "Learn more".
-    static let connectGuideURL = URL(string: "https://app.luminavault.fyi/connect")!
+    /// app.luminavault.fyi is the web app's production origin (PUBLIC_SITE_URL).
+    /// `from=app` marks a visit from the app, like every app guide link: a guide
+    /// page shows no pricing link when opened that way (App Store 3.1.1).
+    static let connectGuideURL = URL(string: "https://app.luminavault.fyi/connect?from=app")!
 }
