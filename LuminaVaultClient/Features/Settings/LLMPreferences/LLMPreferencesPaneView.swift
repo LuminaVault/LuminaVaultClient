@@ -461,10 +461,7 @@ struct LLMPreferencesPaneView: View {
                     keyFieldPlaceholder,
                     text: Binding(
                         get: { viewModel.apiKeyInput },
-                        set: { newValue in
-                            viewModel.apiKeyInput = newValue
-                            viewModel.markDirty()
-                        }
+                        set: { viewModel.updateAPIKeyInput($0) }
                     )
                 )
                 .autocorrectionDisabled()
