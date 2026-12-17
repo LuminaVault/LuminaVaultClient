@@ -57,6 +57,9 @@ final class LLMPreferencesPaneViewModel {
     var routerProfiles: [RouterProfileDTO] = []
     var selectedRouterProfileID: UUID?
     var routerDashboard: RouterDashboardResponse?
+    /// Whether an OpenRouter key or base URL is stored. Nil when the
+    /// providers list could not load: unknown, so nothing is hidden or changed.
+    var openRouterCredential: Bool?
     var qualityWeight = 50.0
     var costWeight = 25.0
     var softBudgetUSD = 0.0
@@ -143,10 +146,16 @@ final class LLMPreferencesPaneViewModel {
     }
 
     /// Auto (Smart) is OpenRouter-only: Managed mode (the system key lives
-    /// server-side) or BYOK with OpenRouter as the active provider. The
-    /// server enforces the same rule (`AUTO_REQUIRES_OPENROUTER`).
+    /// server-side) or BYOK with a stored OpenRouter key or base URL, whatever
+    /// the primary provider. The server enforces the same rule
+    /// (`AUTO_REQUIRES_OPENROUTER`). An OpenRouter key typed here counts:
+    /// Save stores it before the router write.
     var isAutoRoutingAvailable: Bool {
-        mode == .managed || (mode == .byok && primaryProvider == .openRouter)
+        if mode == .managed || openRouterCredential != false {
+            return true
+        }
+        return primaryProvider == .openRouter
+            && !apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// Drops `autoSmart` when the current mode/provider can no longer route
@@ -192,6 +201,11 @@ final class LLMPreferencesPaneViewModel {
             let response = try await client.get()
             apply(response)
             state = .loaded
+            // Before the router: the profile's policy is checked against it.
+            let credentials = try? await providersClient.list()
+            openRouterCredential = credentials.map { list in
+                list.providers.contains { $0.provider == .openRouter && $0.hasCredential }
+            }
             await loadRouter()
             await refreshModels(for: primaryProvider)
         } catch {
@@ -228,6 +242,9 @@ final class LLMPreferencesPaneViewModel {
                         label: nil
                     )
                     _ = try await providersClient.upsert(primaryProvider, credential)
+                    if primaryProvider == .openRouter {
+                        openRouterCredential = true
+                    }
                 }
                 body = LLMPreferencesPutRequest(
                     mode: .byok,
@@ -425,16 +442,20 @@ final class LLMPreferencesPaneViewModel {
     private func loadRouter() async {
         guard let routerClient else { return }
         do {
-            async let profiles = routerClient.profiles()
-            async let dashboard = routerClient.dashboard()
-            let (profileResponse, dashboardResponse) = try await (profiles, dashboard)
+            let profileResponse = try await routerClient.profiles()
             routerProfiles = profileResponse.profiles
             selectedRouterProfileID = profileResponse.defaultProfileID
-            routerDashboard = dashboardResponse
             applyRouterProfile()
         } catch {
             // Legacy Intelligence settings remain usable against older servers.
+            // Drop what an earlier load showed: Save must not write a profile
+            // this load could not read.
+            routerProfiles = []
+            selectedRouterProfileID = nil
+            routerDirty = false
         }
+        // Only the month's numbers: the profiles must load without them.
+        routerDashboard = try? await routerClient.dashboard()
     }
 
     private func applyRouterProfile() {
@@ -445,6 +466,13 @@ final class LLMPreferencesPaneViewModel {
         hardBudgetUSD = Double(profile.budget.hardLimitUsdMicros ?? 0) / 1_000_000
         routingPolicy = profile.routingPolicy
         // Apply preset objective weights when selecting a named preset.
+        // A profile on Auto (Smart) the server would refuse to save: BYOK with
+        // no OpenRouter credential. Show what Save will write. Not marked
+        // dirty, so opening the pane never asks to save; the next router save
+        // stores it.
+        if routingPolicy == .autoSmart, !isAutoRoutingAvailable {
+            routingPolicy = .balanced
+        }
         if let preset = routingPolicy.presetObjective {
             qualityWeight = Double(preset.quality)
             costWeight = Double(preset.cost)

@@ -160,40 +160,45 @@ struct LLMPreferencesPaneView: View {
     }
 
     /// Auto (Smart) is OpenRouter-only: Managed mode (system key) or BYOK
-    /// with the user's own OpenRouter key. Other BYOK providers never see
-    /// the Auto option — the server rejects it anyway.
+    /// with the user's own OpenRouter key stored. Without one the Auto option
+    /// is hidden — the server rejects it anyway.
     private var selectablePolicies: [LLMRoutingPolicy] {
         LLMRoutingPolicy.allCases.filter {
             $0 != .autoSmart || viewModel.isAutoRoutingAvailable
         }
     }
 
+    /// The policy is saved on the router profile, so there is nothing to pick
+    /// for until one has loaded.
+    @ViewBuilder
     private var routingPolicySection: some View {
-        Section {
-            Picker("Policy", selection: Binding(
-                get: { viewModel.routingPolicy },
-                set: { viewModel.selectRoutingPolicy($0) }
-            )) {
-                ForEach(selectablePolicies, id: \.self) { policy in
-                    // Auto (Smart) is the server default — flag it so users
-                    // who wandered in here know which one to pick.
-                    Text(policy == .autoSmart
-                        ? "\(policy.displayName) — Recommended"
-                        : policy.displayName)
-                        .tag(policy)
+        if viewModel.selectedRouterProfile != nil {
+            Section {
+                Picker("Policy", selection: Binding(
+                    get: { viewModel.routingPolicy },
+                    set: { viewModel.selectRoutingPolicy($0) }
+                )) {
+                    ForEach(selectablePolicies, id: \.self) { policy in
+                        // Auto (Smart) is the server default — flag it so users
+                        // who wandered in here know which one to pick.
+                        Text(policy == .autoSmart
+                            ? "\(policy.displayName) — Recommended"
+                            : policy.displayName)
+                            .tag(policy)
+                    }
                 }
+                .pickerStyle(.menu)
+            } header: {
+                Text("Auto model selection")
+            } footer: {
+                Text(routingPolicyFooter)
             }
-            .pickerStyle(.menu)
-        } header: {
-            Text("Auto model selection")
-        } footer: {
-            Text(routingPolicyFooter)
         }
     }
 
     private var routingPolicyFooter: String {
         guard viewModel.isAutoRoutingAvailable || viewModel.routingPolicy != .autoSmart else {
-            return "Auto (Smart) needs OpenRouter — switch to Managed or make OpenRouter your primary provider."
+            return "Auto (Smart) needs OpenRouter — switch to Managed or add an OpenRouter key."
         }
         switch viewModel.routingPolicy {
         case .autoSmart:
