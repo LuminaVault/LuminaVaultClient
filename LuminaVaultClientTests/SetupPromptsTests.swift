@@ -1,3 +1,4 @@
+import Foundation
 @testable import LuminaVaultClient
 import Testing
 
