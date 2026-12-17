@@ -47,8 +47,8 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
             return ProviderCredentialsListResponse(providers: stored)
         }
 
-        func upsert(_: ProviderID, _: ProviderCredentialPutRequest) async throws -> ProviderCredentialDTO {
-            throw URLError(.unsupportedURL)
+        func upsert(_ provider: ProviderID, _ request: ProviderCredentialPutRequest) async throws -> ProviderCredentialDTO {
+            ProviderCredentialDTO(provider: provider, kind: request.kind, hasCredential: true)
         }
 
         func delete(_: ProviderID) async throws {}
@@ -440,6 +440,38 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
         await sut.load()
 
         XCTAssertEqual(sut.routingPolicy, .autoSmart)
+    }
+
+    /// A typed key is what made Auto available; clearing it must not leave
+    /// Auto selected for a save the server would refuse half-way.
+    func testClearingTheTypedOpenRouterKeyTakesAutoAway() async throws {
+        let router = MockRouterClient(current: Self.byokProfileOnAuto())
+        let sut = await loadBYOK(primary: .openRouter, stored: [], router: router)
+        sut.updateAPIKeyInput("sk-or-test")
+        sut.selectRoutingPolicy(.autoSmart)
+
+        sut.updateAPIKeyInput("")
+
+        XCTAssertEqual(sut.routingPolicy, .balanced)
+        await sut.save()
+        let updates = await router.updates
+        XCTAssertEqual(updates.last?.routingPolicy, .balanced)
+    }
+
+    /// Auto set without the pane, then refused on load for want of a key:
+    /// once Save stores the key, the profile's own Auto shows again.
+    func testStoringTheOpenRouterKeyShowsTheProfilesAutoAgain() async {
+        let router = MockRouterClient(current: Self.byokProfileOnAuto())
+        let sut = await loadBYOK(primary: .openRouter, stored: [], router: router)
+        XCTAssertEqual(sut.routingPolicy, .balanced)
+
+        sut.updateAPIKeyInput("sk-or-test")
+        await sut.save()
+
+        XCTAssertEqual(sut.routingPolicy, .autoSmart)
+        XCTAssertFalse(sut.routerDirty)
+        let updates = await router.updates
+        XCTAssertTrue(updates.isEmpty)
     }
 
     /// A reload whose profiles call fails must not leave the earlier profiles

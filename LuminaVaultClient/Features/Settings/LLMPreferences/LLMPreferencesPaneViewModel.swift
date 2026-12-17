@@ -213,7 +213,19 @@ final class LLMPreferencesPaneViewModel {
         }
     }
 
+    /// A typed OpenRouter key makes Auto available, so clearing it must take
+    /// Auto away again before Save sends it.
+    func updateAPIKeyInput(_ value: String) {
+        apiKeyInput = value
+        enforceAutoRoutingEligibility()
+        markDirty()
+    }
+
     func save() async {
+        // Last check: the preferences PUT lands before the router write, so a
+        // refused Auto would leave the save half-applied.
+        enforceAutoRoutingEligibility()
+        var storedOpenRouterKey = false
         do {
             let body: LLMPreferencesPutRequest
             switch mode {
@@ -244,6 +256,7 @@ final class LLMPreferencesPaneViewModel {
                     _ = try await providersClient.upsert(primaryProvider, credential)
                     if primaryProvider == .openRouter {
                         openRouterCredential = true
+                        storedOpenRouterKey = true
                     }
                 }
                 body = LLMPreferencesPutRequest(
@@ -293,6 +306,11 @@ final class LLMPreferencesPaneViewModel {
             }
             apiKeyInput = ""
             apply(response)
+            // A profile shown as Balanced only for want of this key shows its
+            // own policy again.
+            if storedOpenRouterKey, !routerDirty {
+                applyRouterProfile()
+            }
         } catch {
             state = .failed(Self.message(for: error))
         }
