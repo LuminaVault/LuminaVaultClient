@@ -68,4 +68,17 @@ enum SetupPrompts {
             """
         }
     }
+
+    /// What to send Muse (or any assistant that builds its own connectors) so it
+    /// connects to the vault's MCP server. Mirrors `museMessage` in the web
+    /// app's `src/lib/settings/mcp-setup.ts` word for word. It never holds a key:
+    /// the key goes only into the assistant's own secure credential prompt.
+    static func museMessage(url: String) -> String {
+        [
+            "Create a custom connector named LuminaVault. It is a remote MCP server using streamable HTTP at \(url).",
+            "It needs the header \"Authorization: Bearer <key>\".",
+            "Ask me for the key through your secure credential prompt, not in this chat.",
+            "Then list its tools to check that it works.",
+        ].joined(separator: " ")
+    }
 }
