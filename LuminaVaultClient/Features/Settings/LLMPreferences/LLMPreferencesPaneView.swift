@@ -160,8 +160,8 @@ struct LLMPreferencesPaneView: View {
     }
 
     /// Auto (Smart) is OpenRouter-only: Managed mode (system key) or BYOK
-    /// with the user's own OpenRouter key. Other BYOK providers never see
-    /// the Auto option — the server rejects it anyway.
+    /// with the user's own OpenRouter key stored. Without one the Auto option
+    /// is hidden — the server rejects it anyway.
     private var selectablePolicies: [LLMRoutingPolicy] {
         LLMRoutingPolicy.allCases.filter {
             $0 != .autoSmart || viewModel.isAutoRoutingAvailable
@@ -198,7 +198,7 @@ struct LLMPreferencesPaneView: View {
 
     private var routingPolicyFooter: String {
         guard viewModel.isAutoRoutingAvailable || viewModel.routingPolicy != .autoSmart else {
-            return "Auto (Smart) needs OpenRouter — switch to Managed or make OpenRouter your primary provider."
+            return "Auto (Smart) needs OpenRouter — switch to Managed or add an OpenRouter key."
         }
         switch viewModel.routingPolicy {
         case .autoSmart:

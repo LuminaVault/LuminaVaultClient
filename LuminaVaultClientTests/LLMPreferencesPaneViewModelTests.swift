@@ -37,8 +37,14 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
     }
 
     private final class MockProvidersClient: ProvidersClientProtocol {
+        var stored: [ProviderCredentialDTO] = []
+        var listError: Error?
+
         func list() async throws -> ProviderCredentialsListResponse {
-            ProviderCredentialsListResponse(providers: [])
+            if let listError {
+                throw listError
+            }
+            return ProviderCredentialsListResponse(providers: stored)
         }
 
         func upsert(_: ProviderID, _: ProviderCredentialPutRequest) async throws -> ProviderCredentialDTO {
@@ -318,17 +324,8 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
         XCTAssertNil(sut.routerDashboard)
     }
 
-    /// The server seeds Auto (Smart) on every default profile, but refuses to
-    /// save it for BYOK without OpenRouter. Saved as loaded, a router change
-    /// then failed with AUTO_REQUIRES_OPENROUTER after the preferences save.
-    func testAutoSmartLoadsAsBalancedWhereAutoIsUnavailable() async throws {
-        client.stubbedGet = LLMPreferencesGetResponse(
-            mode: .byok,
-            primaryProvider: .anthropic,
-            primaryModel: "claude-opus-4-7",
-            fallbackChain: []
-        )
-        let profile = RouterProfileDTO(
+    private static func byokProfileOnAuto() -> RouterProfileDTO {
+        RouterProfileDTO(
             id: UUID(),
             name: "Default",
             mode: .byok,
@@ -336,10 +333,40 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
             routingPolicy: .autoSmart,
             revision: 1
         )
-        let router = MockRouterClient(current: profile)
-        let sut = LLMPreferencesPaneViewModel(client: client, providersClient: MockProvidersClient(), routerClient: router)
+    }
 
+    private func loadBYOK(
+        primary: ProviderID,
+        stored: [ProviderCredentialDTO]?,
+        router: MockRouterClient
+    ) async -> LLMPreferencesPaneViewModel {
+        client.stubbedGet = LLMPreferencesGetResponse(
+            mode: .byok,
+            primaryProvider: primary,
+            primaryModel: "claude-opus-4-7",
+            fallbackChain: []
+        )
+        let providers = MockProvidersClient()
+        if let stored {
+            providers.stored = stored
+        } else {
+            providers.listError = URLError(.notConnectedToInternet)
+        }
+        let sut = LLMPreferencesPaneViewModel(client: client, providersClient: providers, routerClient: router)
         await sut.load()
+        return sut
+    }
+
+    /// The server refuses Auto (Smart) on a BYOK write when no OpenRouter key
+    /// or base URL is stored. Saved as loaded, a router change then failed
+    /// with AUTO_REQUIRES_OPENROUTER after the preferences save had landed.
+    func testAutoSmartLoadsAsBalancedWithoutAnOpenRouterCredential() async throws {
+        let router = MockRouterClient(current: Self.byokProfileOnAuto())
+        let sut = await loadBYOK(
+            primary: .anthropic,
+            stored: [ProviderCredentialDTO(provider: .anthropic, kind: .apiKey, hasCredential: true)],
+            router: router
+        )
 
         XCTAssertEqual(sut.routingPolicy, .balanced)
         XCTAssertFalse(sut.routerDirty)
@@ -353,7 +380,49 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
         XCTAssertEqual(update.routingPolicy, .balanced)
     }
 
-    func testAutoSmartStaysWhereAutoIsAvailable() async {
+    /// OpenRouter as primary is not enough: the server wants the key stored.
+    func testAutoSmartLoadsAsBalancedWithOpenRouterPrimaryButNoKey() async {
+        let sut = await loadBYOK(
+            primary: .openRouter,
+            stored: [],
+            router: MockRouterClient(current: Self.byokProfileOnAuto())
+        )
+
+        XCTAssertEqual(sut.routingPolicy, .balanced)
+        XCTAssertFalse(sut.isAutoRoutingAvailable)
+
+        // A key typed for OpenRouter is stored by Save before the router write.
+        sut.apiKeyInput = "sk-or-test"
+        XCTAssertTrue(sut.isAutoRoutingAvailable)
+    }
+
+    /// The server runs Auto for BYOK with an OpenRouter key stored, whatever
+    /// the primary provider. That setting must survive the pane.
+    func testAutoSmartStaysWithAStoredOpenRouterKeyBehindAnotherPrimary() async {
+        let sut = await loadBYOK(
+            primary: .anthropic,
+            stored: [
+                ProviderCredentialDTO(provider: .anthropic, kind: .apiKey, hasCredential: true),
+                ProviderCredentialDTO(provider: .openRouter, kind: .apiKey, hasCredential: true),
+            ],
+            router: MockRouterClient(current: Self.byokProfileOnAuto())
+        )
+
+        XCTAssertEqual(sut.routingPolicy, .autoSmart)
+        XCTAssertTrue(sut.isAutoRoutingAvailable)
+    }
+
+    func testAutoSmartStaysWhenTheProvidersListFails() async {
+        let sut = await loadBYOK(
+            primary: .anthropic,
+            stored: nil,
+            router: MockRouterClient(current: Self.byokProfileOnAuto())
+        )
+
+        XCTAssertEqual(sut.routingPolicy, .autoSmart)
+    }
+
+    func testAutoSmartStaysOnManaged() async {
         let profile = RouterProfileDTO(
             id: UUID(),
             name: "Default",
@@ -387,12 +456,18 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
         let sut = LLMPreferencesPaneViewModel(client: client, providersClient: MockProvidersClient(), routerClient: router)
         await sut.load()
         XCTAssertNotNil(sut.selectedRouterProfile)
+        sut.updateQualityWeight(60)
 
         await router.failProfiles(with: URLError(.notConnectedToInternet))
         await sut.load()
 
         XCTAssertTrue(sut.routerProfiles.isEmpty)
         XCTAssertNil(sut.selectedRouterProfile)
+        XCTAssertFalse(sut.routerDirty)
+
+        await sut.save()
+        let updates = await router.updates
+        XCTAssertTrue(updates.isEmpty)
     }
 
     // MARK: Router save after a preferences save
