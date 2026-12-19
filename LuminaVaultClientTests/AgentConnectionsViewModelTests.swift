@@ -109,6 +109,23 @@ final class AgentConnectionsViewModelTests: XCTestCase {
         XCTAssertNotNil(sut.errorMessage)
     }
 
+    func testPreparingForMuseNamesTheKeyAndUsesTheGenericClient() async {
+        let client = MockAgentConnectionsClient()
+        client.issueResult = Self.sampleIssued()
+        let sut = AgentConnectionsViewModel(client: client)
+
+        await sut.prepare(name: "Muse")
+        XCTAssertEqual(sut.nameInput, "Muse")
+        XCTAssertEqual(sut.selectedKind, .other)
+
+        await sut.create()
+        XCTAssertEqual(client.issueCalls.last?.0, "Muse")
+        XCTAssertEqual(client.issueCalls.last?.1, .other)
+        // Same default as any new key: read only, no personal data.
+        XCTAssertEqual(client.issueCalls.last?.2, false)
+        XCTAssertEqual(client.issueCalls.last?.3, .read)
+    }
+
     private static func sampleIssued() -> AgentConnectionIssuedResponse {
         let connection = AgentConnectionDTO(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
