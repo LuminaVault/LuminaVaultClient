@@ -4,6 +4,7 @@ import UIKit
 struct AgentConnectionsView: View {
     @State private var viewModel: AgentConnectionsViewModel
     @State private var copied = false
+    @State private var assistantMessageCopied = false
 
     init(client: any AgentConnectionsClientProtocol) {
         _viewModel = State(initialValue: AgentConnectionsViewModel(client: client))
@@ -19,6 +20,12 @@ struct AgentConnectionsView: View {
 
             if let issued = viewModel.issued {
                 issuedSection(issued)
+            }
+
+            whatCanItDoSection
+
+            if let preview = viewModel.preview {
+                assistantSection(url: preview.url)
             }
 
             Section {
@@ -95,7 +102,7 @@ struct AgentConnectionsView: View {
                 }
             }
         }
-        .navigationTitle("Agent connections")
+        .navigationTitle("Connect your AI assistant")
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }
     }
@@ -112,6 +119,60 @@ struct AgentConnectionsView: View {
             get: { connection.access == .readWrite },
             set: { allowed in Task { await viewModel.setAccess(connection, allowed ? .readWrite : .read) } }
         )
+    }
+
+    /// Why connect at all: questions a new, read-only key can already answer,
+    /// and the public guide. No third-party names (App Store copy).
+    private var whatCanItDoSection: some View {
+        Section {
+            ForEach(SetupPrompts.assistantExamples, id: \.self) { example in
+                Text("\u{201C}\(example)\u{201D}")
+            }
+            Link(destination: SetupPrompts.connectGuideURL) {
+                Label("Learn more", systemImage: "arrow.up.right.square")
+            }
+        } header: {
+            Text("What can it do?")
+        } footer: {
+            Text("Ask your AI assistant about your vault in plain words. It looks the answer up in your notes.")
+        }
+    }
+
+    /// For assistants that build the connection themselves when asked. The
+    /// message and the share sheet carry the address only, never a key.
+    @ViewBuilder
+    private func assistantSection(url: String) -> some View {
+        let message = SetupPrompts.museMessage(url: url)
+        Section {
+            Text("Some assistants build the connection themselves when you ask. They need a key.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("1. Muse: create a key named Muse below and copy it.")
+                Button("Fill in the form") {
+                    Task { await viewModel.prepare(name: "Muse") }
+                }
+                .disabled(viewModel.isWorking)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("2. Send this message to your assistant.")
+                Text(message)
+                    .font(.system(size: 12, design: .monospaced))
+                    .textSelection(.enabled)
+            }
+            Button(assistantMessageCopied ? "Copied" : "Copy message") {
+                UIPasteboard.general.string = message
+                assistantMessageCopied = true
+            }
+            ShareLink(item: message) {
+                Label("Send setup to my computer", systemImage: "laptopcomputer")
+            }
+            Text("3. When it asks, enter the key in its secure prompt.")
+        } header: {
+            Text("Let your assistant set it up")
+        } footer: {
+            Text("Paste your key only into your assistant's secure credential prompt, never into a chat.")
+        }
     }
 
     @ViewBuilder

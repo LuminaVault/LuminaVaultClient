@@ -68,4 +68,34 @@ enum SetupPrompts {
             """
         }
     }
+
+    /// What to send Muse (or any assistant that builds its own connectors) so it
+    /// connects to the vault's MCP server. Mirrors `museMessage` in the web
+    /// app's `src/lib/settings/mcp-setup.ts` word for word. It never holds a key:
+    /// the key goes only into the assistant's own secure credential prompt.
+    static func museMessage(url: String) -> String {
+        [
+            "Create a custom connector named LuminaVault. It is a remote MCP server using streamable HTTP at \(url).",
+            "It needs the header \"Authorization: Bearer <key>\".",
+            "Ask me for the key through your secure credential prompt, not in this chat.",
+            "Then list its tools to check that it works.",
+        ].joined(separator: " ")
+    }
+
+    /// Questions a brand-new key can already answer, for the "What can it do?"
+    /// list in Agent connections. Each one is served by a read-only tool in the
+    /// server's catalog (LuminaVaultServerV2 `internal/modules/mcp/catalog.go`),
+    /// named beside it; none needs Allow changes or the personal-data grant.
+    /// Mirrors `ASSISTANT_EXAMPLES` in the web app's `mcp-setup.ts`.
+    static let assistantExamples: [String] = [
+        "What did I write about the launch plan?", // tool: search
+        "Which notes did I change this week?", // tool: recent
+        "What have I decided lately?", // tool: memory_context
+    ]
+
+    /// The public guide on the web app (its `/connect` page), for "Learn more".
+    /// app.luminavault.fyi is the web app's production origin (PUBLIC_SITE_URL).
+    /// `from=app` marks a visit from the app, like every app guide link: a guide
+    /// page shows no pricing link when opened that way (App Store 3.1.1).
+    static let connectGuideURL = URL(string: "https://app.luminavault.fyi/connect?from=app")!
 }
