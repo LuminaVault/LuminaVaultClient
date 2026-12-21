@@ -45,6 +45,13 @@ final class AgentConnectionsViewModel {
         }
     }
 
+    /// Fills the form for an assistant that builds its own connector, such as
+    /// Muse: the key is named after it and set up as a generic MCP client.
+    func prepare(name: String) async {
+        nameInput = name
+        await selectKind(.other)
+    }
+
     func create() async {
         let name = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
