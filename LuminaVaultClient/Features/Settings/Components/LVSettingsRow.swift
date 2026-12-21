@@ -1,7 +1,8 @@
 // LuminaVaultClient/LuminaVaultClient/Features/Settings/Components/LVSettingsRow.swift
 //
 // HER-303 — reusable nav row for `LVSectionCard`. Two variants:
-//   * Plain title row → chevron + push into `destination`.
+//   * Plain title row → chevron + push into `destination`. An optional
+//     subtitle adds one line under the title.
 //   * Trailing-slot row → custom trailing view (e.g. ConnectionsRootBadge)
 //     between the title and the chevron.
 //
@@ -14,17 +15,22 @@ struct LVSettingsRow<Trailing: View, Destination: View>: View {
     @Environment(\.lvPalette) private var palette
 
     let title: String
+    /// One line under the title saying what the destination is for. Nil keeps
+    /// the row single-line, as every row was before.
+    let subtitle: String?
     let icon: LVIcon
     @ViewBuilder let trailing: () -> Trailing
     @ViewBuilder let destination: () -> Destination
 
     init(
         _ title: String,
+        subtitle: String? = nil,
         icon: LVIcon,
         @ViewBuilder trailing: @escaping () -> Trailing,
         @ViewBuilder destination: @escaping () -> Destination
     ) {
         self.title = title
+        self.subtitle = subtitle
         self.icon = icon
         self.trailing = trailing
         self.destination = destination
@@ -38,9 +44,16 @@ struct LVSettingsRow<Trailing: View, Destination: View>: View {
                 LVIconView(icon, size: 18, tint: palette.glowPrimary, weight: .medium)
                     .frame(width: LVSize.rowGlyph)
 
-                Text(title)
-                    .lvFont(.bodyEmphasis)
-                    .foregroundStyle(palette.textPrimary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .lvFont(.bodyEmphasis)
+                        .foregroundStyle(palette.textPrimary)
+                    if let subtitle {
+                        Text(subtitle)
+                            .lvFont(.footnote)
+                            .foregroundStyle(palette.textSecondary)
+                    }
+                }
 
                 Spacer(minLength: LVSpacing.sm)
 
@@ -65,10 +78,11 @@ struct LVSettingsRow<Trailing: View, Destination: View>: View {
 extension LVSettingsRow where Trailing == EmptyView {
     init(
         _ title: String,
+        subtitle: String? = nil,
         icon: LVIcon,
         @ViewBuilder destination: @escaping () -> Destination
     ) {
-        self.init(title, icon: icon, trailing: { EmptyView() }, destination: destination)
+        self.init(title, subtitle: subtitle, icon: icon, trailing: { EmptyView() }, destination: destination)
     }
 }
 

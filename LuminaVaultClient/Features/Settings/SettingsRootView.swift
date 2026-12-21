@@ -213,7 +213,13 @@ struct SettingsRootView: View {
                                 }
                                 LVSettingsDivider()
                             }
-                            LVSettingsRow("Agent connections", icon: .keyFill) {
+                            // Named for what the user gets, not for the key it
+                            // issues. App Store copy: no third-party names here.
+                            LVSettingsRow(
+                                "Connect your AI assistant",
+                                subtitle: "Ask your AI assistant about your vault.",
+                                icon: .keyFill
+                            ) {
                                 AgentConnectionsView(
                                     client: AgentConnectionsHTTPClient(client: appState.makeHTTPClient())
                                 )
