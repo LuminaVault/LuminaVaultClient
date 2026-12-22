@@ -43,7 +43,7 @@ private struct FallbackChainRow: View {
                 get: { step.provider },
                 set: { viewModel.updateFallback(id: step.id, provider: $0) }
             )) {
-                ForEach(ProviderID.allCases, id: \.self) { provider in
+                ForEach(ProviderID.choices(keeping: [step.provider]), id: \.self) { provider in
                     Text(ProvidersPaneViewModel.displayName(for: provider)).tag(provider)
                 }
             }

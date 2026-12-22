@@ -322,7 +322,7 @@ final class LLMPreferencesPaneViewModel {
     }
 
     func addFallback() {
-        fallbackChain.append(FallbackRouteUIModel(provider: .openRouter, model: ""))
+        fallbackChain.append(FallbackRouteUIModel(provider: .anthropic, model: ""))
         markDirty()
     }
 

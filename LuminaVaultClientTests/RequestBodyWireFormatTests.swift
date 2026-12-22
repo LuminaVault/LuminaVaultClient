@@ -153,15 +153,14 @@ final class RequestBodyWireFormatTests: XCTestCase {
         XCTAssertNil(decoded.attachments)
     }
 
-    /// The gate that lets older builds keep working: the server withholds the
-    /// run pointer from any client that has not declared this.
-    func testStreamReplyDeclaresTheHermesRunCapability() {
+    /// Claiming `chat.hermes_run` makes the server try Hermes first for any
+    /// message that starts with a verb like "write". Production runs no Hermes.
+    func testStreamReplyClaimsAppActionsButNotHermesRuns() {
         let endpoint = ConversationsEndpoints.StreamReply(
             conversationID: UUID(),
             request: MessageStreamRequest(content: "hello")
         )
-        // Both, in one header: the server reads a comma-separated list. The
-        // second lets a plain chat turn run the space, note and memory tools.
-        XCTAssertEqual(endpoint.additionalHeaders["X-LV-Client-Caps"], "chat.hermes_run, chat.app_actions")
+        // Lets a plain chat turn run the space, note and memory tools.
+        XCTAssertEqual(endpoint.additionalHeaders["X-LV-Client-Caps"], "chat.app_actions")
     }
 }

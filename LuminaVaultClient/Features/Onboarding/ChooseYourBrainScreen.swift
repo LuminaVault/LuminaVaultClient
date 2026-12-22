@@ -147,7 +147,7 @@ struct ChooseYourBrainScreen: View {
                 Text("Use my own API key")
                     .lvFont(.subtitle)
                     .foregroundStyle(palette.textPrimary)
-                Text("Anthropic, OpenAI, Gemini, Qwen, DeepSeek…")
+                Text("Anthropic, OpenAI or Google Gemini")
                     .lvFont(.footnote)
                     .foregroundStyle(palette.textSecondary)
             }

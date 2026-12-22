@@ -14,4 +14,13 @@ enum ShippedFeatures {
     static let hermesJobs = false
     /// Bring-your-own Hermes / self-hosting has no supported production path.
     static let bringYourOwnHermes = false
+    /// Agent runs, artifacts, the agent's checkout, Hub skills and the Hermes
+    /// updater. All of them need a Hermes server, and production runs none.
+    static let hermesAgents = false
+    /// Signing in with a Nous or SuperGrok subscription needs Docker in the API pod.
+    static let subscriptionLinking = false
+    /// Routing profiles, policy, weights and budgets. They work, but Managed
+    /// always asks Anthropic first and own-key chat always uses the chosen
+    /// model, so they change little.
+    static let modelRouter = false
 }

@@ -643,7 +643,9 @@ struct ChatView: View {
                 onPickPhoto: { showPhotoPicker = true },
                 onAddLink: { linkText = ""; showLinkPrompt = true },
                 onRunWorkflow: { showWorkflowPicker = true },
-                onRunAsAgent: { draft in agentRunDraft = AgentRunDraft(prompt: draft) }
+                onRunAsAgent: ShippedFeatures.hermesAgents
+                    ? { draft in agentRunDraft = AgentRunDraft(prompt: draft) }
+                    : nil
             )
             // Files dragged in from Files or another app in Split View stage
             // exactly as picked ones do. See `ChatDropItem`.
@@ -1046,7 +1048,8 @@ private struct ChatComposerSection: View {
     let onRunWorkflow: () -> Void
     /// Reads the draft here, not in `ChatView`'s body, for the same reason
     /// `canSend` is recomposed here: the keystroke dependency stays local.
-    let onRunAsAgent: (String) -> Void
+    /// Nil hides the menu item.
+    let onRunAsAgent: ((String) -> Void)?
 
     var body: some View {
         // Read here so a keystroke re-renders only this section.
@@ -1088,7 +1091,7 @@ private struct ChatComposerSection: View {
             onPickPhoto: onPickPhoto,
             onAddLink: onAddLink,
             onRunWorkflow: onRunWorkflow,
-            onRunAsAgent: { onRunAsAgent(composer.text) }
+            onRunAsAgent: onRunAsAgent.map { run in { run(composer.text) } }
         )
     }
 }
@@ -1434,7 +1437,7 @@ private struct ErrorRow: View {
             }
             if !recoveryActions.isEmpty {
                 if recoveryActions.contains(.addKey) {
-                    Text("OpenRouter is recommended — one key unlocks many models, best for Auto routing.")
+                    Text("Use an Anthropic, OpenAI or Google Gemini key.")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }

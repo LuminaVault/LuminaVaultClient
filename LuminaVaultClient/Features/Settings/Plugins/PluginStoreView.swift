@@ -69,22 +69,24 @@ struct PluginStoreView: View {
                     }
                 }
 
-                Section {
-                    hubInstallField
-                    ForEach(hermesSkills) { entry in
-                        hermesRow(for: entry)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) {
-                                    Task { await viewModel.uninstallHubSkill(name: Self.hermesName(entry)) }
-                                } label: {
-                                    Label("Uninstall", systemImage: "trash")
+                if ShippedFeatures.hermesAgents {
+                    Section {
+                        hubInstallField
+                        ForEach(hermesSkills) { entry in
+                            hermesRow(for: entry)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button(role: .destructive) {
+                                        Task { await viewModel.uninstallHubSkill(name: Self.hermesName(entry)) }
+                                    } label: {
+                                        Label("Uninstall", systemImage: "trash")
+                                    }
                                 }
-                            }
+                        }
+                    } header: {
+                        Text("Hermes Hub")
+                    } footer: {
+                        Text("Install community skills into your Hermes agent by id or URL (from the Hermes Skills Hub). Swipe a skill to uninstall.")
                     }
-                } header: {
-                    Text("Hermes Hub")
-                } footer: {
-                    Text("Install community skills into your Hermes agent by id or URL (from the Hermes Skills Hub). Swipe a skill to uninstall.")
                 }
             case let .error(message):
                 Section { Text(message).foregroundStyle(.red) }
