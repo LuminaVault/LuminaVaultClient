@@ -157,7 +157,10 @@ struct SettingsRootView: View {
                                         accountClient: accountClient,
                                         appState: appState
                                     ),
-                                    securityViewModel: SecuritySettingsViewModel(keychain: appState.keychain)
+                                    securityViewModel: SecuritySettingsViewModel(keychain: appState.keychain),
+                                    driveBackupViewModel: DriveBackupViewModel(
+                                        client: DriveBackupHTTPClient(client: appState.makeHTTPClient())
+                                    )
                                 )
                             }
                             LVSettingsDivider()

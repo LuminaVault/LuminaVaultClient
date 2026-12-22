@@ -7,22 +7,34 @@ import SwiftUI
 struct PrivacyDataView: View {
     @State private var viewModel: PrivacyDataViewModel
     @State private var securityViewModel: SecuritySettingsViewModel
+    @State private var driveBackupViewModel: DriveBackupViewModel
     @State private var shareItem: ShareItem? = nil
+    @AppStorage("lv.chat.hapticsEnabled") private var hapticsEnabled = true
 
     init(
         viewModel: PrivacyDataViewModel,
-        securityViewModel: SecuritySettingsViewModel
+        securityViewModel: SecuritySettingsViewModel,
+        driveBackupViewModel: DriveBackupViewModel
     ) {
         _viewModel = State(initialValue: viewModel)
         _securityViewModel = State(initialValue: securityViewModel)
+        _driveBackupViewModel = State(initialValue: driveBackupViewModel)
     }
 
     var body: some View {
         List {
             securitySection
             exportSection
+            DriveBackupSection(viewModel: driveBackupViewModel)
             deleteSection
         }
+        .task { await driveBackupViewModel.load() }
+        .refreshable { await driveBackupViewModel.load() }
+        .sensoryFeedback(.success, trigger: driveBackupViewModel.notice) { _, notice in
+            hapticsEnabled && notice != nil
+        }
+        .onChange(of: driveBackupViewModel.notice) { _, notice in announce(notice) }
+        .onChange(of: driveBackupViewModel.error) { _, error in announce(error) }
         .navigationTitle("Privacy & Data")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $shareItem, onDismiss: viewModel.didDismissShareSheet) { item in
@@ -150,6 +162,12 @@ struct PrivacyDataView: View {
     }
 
     // MARK: - Helpers
+
+    /// VoiceOver does not read a row just because it appeared.
+    private func announce(_ message: String?) {
+        guard let message else { return }
+        AccessibilityNotification.Announcement(message).post()
+    }
 
     private var isExporting: Bool {
         if case .exporting = viewModel.exportPhase { return true }
