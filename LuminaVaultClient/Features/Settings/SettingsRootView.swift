@@ -48,18 +48,25 @@ struct SettingsRootView: View {
                         // feature-catalog of advanced setup sits underneath.
                         // ─────────────────────────────────────────────────────
 
-                        LVSectionCard("Setup with Lumina") {
-                            SetupWithLuminaSection(onSend: {})
-                            // "Get started with Hermie" again. Clearing the
-                            // dismissal, going back to Home and closing this
-                            // sheet are one action from here; the shell owns
-                            // the first two because it owns the tab and the
-                            // coordinator. Hidden when no shell is hosting.
-                            if let reopenGuidedStart {
-                                LVSettingsDivider()
-                                LVSettingsButtonRow("Show me around", icon: .wandSparkle) {
-                                    reopenGuidedStart()
-                                    dismiss()
+                        // The prompts ask a Hermes server to do the setup.
+                        if ShippedFeatures.hermesAgents || reopenGuidedStart != nil {
+                            LVSectionCard(ShippedFeatures.hermesAgents ? "Setup with Lumina" : "Get started") {
+                                if ShippedFeatures.hermesAgents {
+                                    SetupWithLuminaSection(onSend: {})
+                                }
+                                // "Get started with Hermie" again. Clearing the
+                                // dismissal, going back to Home and closing this
+                                // sheet are one action from here; the shell owns
+                                // the first two because it owns the tab and the
+                                // coordinator. Hidden when no shell is hosting.
+                                if let reopenGuidedStart {
+                                    if ShippedFeatures.hermesAgents {
+                                        LVSettingsDivider()
+                                    }
+                                    LVSettingsButtonRow("Show me around", icon: .wandSparkle) {
+                                        reopenGuidedStart()
+                                        dismiss()
+                                    }
                                 }
                             }
                         }
@@ -231,10 +238,12 @@ struct SettingsRootView: View {
                             // Nous Subscription Integration — connect a personal
                             // Nous Portal subscription (OAuth device-code) so
                             // Hermes runs on the user's own credits.
-                            LVSettingsRow("Connect Nous Account", icon: .sparkles) {
-                                NousAccountView(client: integrationsClient)
+                            if ShippedFeatures.subscriptionLinking {
+                                LVSettingsRow("Connect Nous Account", icon: .sparkles) {
+                                    NousAccountView(client: integrationsClient)
+                                }
+                                LVSettingsDivider()
                             }
-                            LVSettingsDivider()
                             // HER-43 — declarative plugin store (connectors, …).
                             LVSettingsRow("Plugins", icon: .puzzlepieceExtension) {
                                 PluginStoreView(client: pluginsClient)
@@ -245,22 +254,24 @@ struct SettingsRootView: View {
                             LVSettingsRow("Import Vault", icon: .trayAndArrowDown) {
                                 VaultImportView(client: VaultImportHTTPClient(client: appState.makeHTTPClient()))
                             }
-                            LVSettingsDivider()
-                            LVSettingsRow("Artifacts", icon: .photoOnRectangleAngled) {
-                                ArtifactsGalleryView(
-                                    vm: ArtifactsGalleryViewModel(
-                                        client: HermesArtifactsHTTPClient(client: appState.makeHTTPClient())
+                            if ShippedFeatures.hermesAgents {
+                                LVSettingsDivider()
+                                LVSettingsRow("Artifacts", icon: .photoOnRectangleAngled) {
+                                    ArtifactsGalleryView(
+                                        vm: ArtifactsGalleryViewModel(
+                                            client: HermesArtifactsHTTPClient(client: appState.makeHTTPClient())
+                                        )
                                     )
-                                )
-                            }
-                            LVSettingsDivider()
-                            // Read-only views of the agent's checkout. Sits
-                            // beside the other Hermes surfaces because that is
-                            // where someone goes to look at their own agent.
-                            LVSettingsRow("Code", icon: .folder) {
-                                WorkspaceView(
-                                    client: HermesWorkspaceHTTPClient(client: appState.makeHTTPClient())
-                                )
+                                }
+                                LVSettingsDivider()
+                                // Read-only views of the agent's checkout. Sits
+                                // beside the other Hermes surfaces because that is
+                                // where someone goes to look at their own agent.
+                                LVSettingsRow("Code", icon: .folder) {
+                                    WorkspaceView(
+                                        client: HermesWorkspaceHTTPClient(client: appState.makeHTTPClient())
+                                    )
+                                }
                             }
                             if ShippedFeatures.hermesJobs || ShippedFeatures.messagingGateways {
                                 LVSettingsDivider()
@@ -291,13 +302,15 @@ struct SettingsRootView: View {
                         LVSectionCard("Automation & Alerts") {
                             // Phase 1 — runs started with "Run as agent", plus
                             // any still waiting on a tool-call approval.
-                            LVSettingsRow("Agent Runs", icon: .boltHorizontal) {
-                                HermesRunsListView(
-                                    vm: HermesRunsListViewModel(client: hermesRunsClient),
-                                    client: hermesRunsClient
-                                )
+                            if ShippedFeatures.hermesAgents {
+                                LVSettingsRow("Agent Runs", icon: .boltHorizontal) {
+                                    HermesRunsListView(
+                                        vm: HermesRunsListViewModel(client: hermesRunsClient),
+                                        client: hermesRunsClient
+                                    )
+                                }
+                                LVSettingsDivider()
                             }
-                            LVSettingsDivider()
                             LVSettingsRow("Skills", icon: .sparkles) {
                                 SkillsHubView(
                                     vm: SkillsHubViewModel(client: skillsClient),
@@ -372,10 +385,12 @@ struct SettingsRootView: View {
                             }
                             LVSettingsDivider()
                             // HER-330 — owner-only Hermes self-update.
-                            LVSettingsRow("Update Hermes", icon: .trayAndArrowDown) {
-                                HermesUpdateView(client: systemHermesClient)
+                            if ShippedFeatures.hermesAgents {
+                                LVSettingsRow("Update Hermes", icon: .trayAndArrowDown) {
+                                    HermesUpdateView(client: systemHermesClient)
+                                }
+                                LVSettingsDivider()
                             }
-                            LVSettingsDivider()
                             // HER — approve a browser session for the web dashboard
                             // by scanning the QR shown on the LuminaVault website.
                             LVSettingsRow("Approve Web Sign-In", icon: .door) {

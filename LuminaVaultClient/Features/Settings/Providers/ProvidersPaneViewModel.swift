@@ -31,6 +31,11 @@ final class ProvidersPaneViewModel {
     /// Cleared by the view after it renders.
     var lastTestResult: (provider: ProviderID, result: TestResult)?
 
+    /// The offered providers, then any other the user stored a key for.
+    var listedProviders: [ProviderID] {
+        ProviderID.choices(keeping: Set(rows.values.filter(\.hasCredential).map(\.provider)))
+    }
+
     private let client: ProvidersClientProtocol
 
     init(client: ProvidersClientProtocol) {

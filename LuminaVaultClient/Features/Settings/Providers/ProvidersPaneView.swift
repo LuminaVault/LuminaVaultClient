@@ -1,9 +1,8 @@
 // LuminaVaultClient/LuminaVaultClient/Features/Settings/Providers/ProvidersPaneView.swift
 //
 // HER-252 — Settings → Connections → LLM Providers entry point. Lists
-// every supported provider; tap drills into ProviderEditSheet. The
-// "Not configured" empty state is rendered inline so the list always
-// has 5 rows of equal visual weight.
+// the offered providers and any with a stored key; tap drills into
+// ProviderEditSheet. The "Not configured" empty state is rendered inline.
 
 import LuminaVaultShared
 import SwiftUI
@@ -21,7 +20,7 @@ struct ProvidersPaneView: View {
     var body: some View {
         List {
             Section {
-                ForEach(ProviderID.allCases, id: \.self) { provider in
+                ForEach(viewModel.listedProviders, id: \.self) { provider in
                     Button {
                         editingProvider = provider
                     } label: {
@@ -41,7 +40,7 @@ struct ProvidersPaneView: View {
             }
 
             Section {
-                ForEach(ProviderID.allCases, id: \.self) { provider in
+                ForEach(viewModel.listedProviders, id: \.self) { provider in
                     NavigationLink {
                         ProviderPoolView(client: client, provider: provider)
                     } label: {

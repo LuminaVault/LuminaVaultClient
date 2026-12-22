@@ -17,7 +17,7 @@ struct ConnectionsRootBadge: View {
     private func load() async {
         do {
             let response = try await client.summary()
-            health = aggregateHealth(response.connections.map(\.health))
+            health = aggregateHealth(ConnectionsHubViewModel.visible(response.connections).map(\.health))
         } catch {
             health = .unknown
         }

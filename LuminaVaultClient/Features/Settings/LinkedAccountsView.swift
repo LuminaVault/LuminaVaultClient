@@ -25,15 +25,19 @@ struct LinkedAccountsView: View {
     var body: some View {
         List {
             switch viewModel.state {
-            case .loading:
-                Section { ProgressView().frame(maxWidth: .infinity) }
-            case let .ready(status):
+            // Not offered: only someone already connected sees it, to disconnect.
+            case let .ready(status) where ShippedFeatures.subscriptionLinking || status.connected:
                 xaiSection(status: status)
+            case .loading where ShippedFeatures.subscriptionLinking:
+                Section { ProgressView().frame(maxWidth: .infinity) }
+            // Also when not offered: a failed load may hide an existing link.
             case let .failed(message):
                 Section {
                     Text(message).foregroundStyle(.red)
                     Button("Retry") { Task { await viewModel.load() } }
                 }
+            case .loading, .ready:
+                EmptyView()
             }
 
             if let err = viewModel.disconnectError {

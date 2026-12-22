@@ -322,7 +322,7 @@ final class LLMPreferencesPaneViewModel {
     }
 
     func addFallback() {
-        fallbackChain.append(FallbackRouteUIModel(provider: .openRouter, model: ""))
+        fallbackChain.append(FallbackRouteUIModel(provider: .anthropic, model: ""))
         markDirty()
     }
 
@@ -434,6 +434,13 @@ final class LLMPreferencesPaneViewModel {
     var selectedRouterProfile: RouterProfileDTO? {
         guard let selectedRouterProfileID else { return nil }
         return routerProfiles.first { $0.id == selectedRouterProfileID }
+    }
+
+    /// Whether the stored profile carries a limit. Read from the profile, not
+    /// the edited fields: clearing a field must not remove it before Save.
+    var hasSavedBudget: Bool {
+        guard let budget = selectedRouterProfile?.budget else { return false }
+        return (budget.softLimitUsdMicros ?? 0) > 0 || (budget.hardLimitUsdMicros ?? 0) > 0
     }
 
     var latencyWeight: Int {

@@ -324,6 +324,36 @@ final class LLMPreferencesPaneViewModelTests: XCTestCase {
         XCTAssertNil(sut.routerDashboard)
     }
 
+    /// The budget fields are hidden unless a limit is saved. They must not
+    /// disappear while someone is clearing that limit.
+    func testASavedBudgetCanBeLifted() async throws {
+        let router = MockRouterClient(current: RouterProfileDTO(
+            id: UUID(),
+            name: "Default",
+            mode: .byok,
+            budget: RouterBudgetPolicyDTO(softLimitUsdMicros: nil, hardLimitUsdMicros: 5_000_000),
+            defaultAction: RouterActionDTO(routes: [RouterModelRouteDTO(provider: .anthropic, model: "claude-opus-4-7")]),
+            revision: 1
+        ))
+        let sut = await loadBYOK(primary: .anthropic, stored: [], router: router)
+        XCTAssertTrue(sut.hasSavedBudget)
+
+        sut.hardBudgetUSD = 0
+        sut.routerDirty = true
+        XCTAssertTrue(sut.hasSavedBudget)
+        await sut.save()
+
+        let updates = await router.updates
+        XCTAssertNil(try XCTUnwrap(updates.last).budget.hardLimitUsdMicros)
+    }
+
+    func testNoSavedBudgetByDefault() async {
+        let sut = await loadBYOK(
+            primary: .anthropic, stored: [], router: MockRouterClient(current: Self.byokProfileOnAuto())
+        )
+        XCTAssertFalse(sut.hasSavedBudget)
+    }
+
     private static func byokProfileOnAuto() -> RouterProfileDTO {
         RouterProfileDTO(
             id: UUID(),

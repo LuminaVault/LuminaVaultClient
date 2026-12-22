@@ -222,7 +222,7 @@ final class LLMPreferencesFallbackChainTests: XCTestCase {
         XCTAssertEqual(sut.fallbackChain.count, 5)
         XCTAssertEqual(Set(sut.fallbackChain.map(\.id)).count, 5)
 
-        // Two freshly-added rows are both `(openRouter, "")` — editing one
+        // Two freshly-added rows are both `(anthropic, "")` — editing one
         // must not touch the other.
         let firstAddedID = sut.fallbackChain[3].id
         sut.updateFallback(id: firstAddedID, model: "typed-into-row-four")

@@ -205,19 +205,10 @@ struct MemoryDetailView: View {
     }
 
     @ViewBuilder private var relatedSection: some View {
+        // Production runs with embeddings off, so only older memories have any.
+        // Nothing to show means no section, not a promise that more saving helps.
         switch vm.related {
-        case .loading:
-            Section("Connects to") {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-            }
-        case let .loaded(items) where items.isEmpty:
-            Section("Connects to") {
-                Text("Nothing connected yet. Keep saving and Lumina will link related memories.")
-                    .lvFont(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        case let .loaded(items):
+        case let .loaded(items) where !items.isEmpty:
             Section("Connects to") {
                 ForEach(items) { item in
                     NavigationLink {
@@ -227,7 +218,7 @@ struct MemoryDetailView: View {
                     }
                 }
             }
-        case .failed:
+        case .loading, .loaded, .failed:
             EmptyView()
         }
     }

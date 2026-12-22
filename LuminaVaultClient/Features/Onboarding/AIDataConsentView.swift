@@ -5,10 +5,9 @@
 // permission. This is the first post-auth step, ahead of vault creation, so
 // nothing reaches a provider before the user agrees.
 //
-// The provider list mirrors the hosted service's routing (Anthropic for the
-// free lane and background jobs, OpenRouter via Hermes for chat, then the
-// fallbacks whose keys production holds) and the Privacy Policy at
-// luminavault.fyi/privacy. Change all three together. Bump
+// The provider list mirrors the hosted service's routing (Anthropic first,
+// OpenRouter when Anthropic fails: the two keys production holds) and the
+// Privacy Policy at luminavault.fyi/privacy. Change all three together. Bump
 // `AIDataConsent.currentVersion` when the list changes, so every user is asked
 // again.
 //
@@ -19,15 +18,10 @@ import SwiftUI
 
 enum AIDataConsent {
     /// Version of the disclosure the user accepted. 0 = never asked.
-    static let currentVersion = 1
+    static let currentVersion = 2
     static let storageKey = "aiDataConsentVersion"
 
-    static let primaryProviders = "Anthropic (Claude) or, for chat, models reached through OpenRouter"
-    static let fallbackProviders = [
-        "Google Gemini", "OpenAI", "xAI", "Groq",
-        "Together AI", "Fireworks AI", "DeepInfra", "DeepSeek",
-    ]
-    static let imageProvider = "Cohere"
+    static let recipients = "Requests go to Anthropic (Claude). If Anthropic does not answer, a request can go to OpenRouter, which passes it to a model run by another company. If you add your own API key in Settings, requests go to that provider instead. When you save a link, its address can go to Jina, which reads the page."
 }
 
 struct AIDataConsentView: View {
@@ -49,7 +43,7 @@ struct AIDataConsentView: View {
                     )
                     section(
                         "Who receives it",
-                        "Depending on the feature, \(AIDataConsent.primaryProviders). If those are unavailable, a request can go to one of: \(AIDataConsent.fallbackProviders.joined(separator: ", ")). Image search uses \(AIDataConsent.imageProvider). If you add your own API key in Settings, requests go to that provider instead."
+                        AIDataConsent.recipients
                     )
                     section(
                         "What it is used for",
