@@ -30,12 +30,13 @@ struct LinkedAccountsView: View {
                 xaiSection(status: status)
             case .loading where ShippedFeatures.subscriptionLinking:
                 Section { ProgressView().frame(maxWidth: .infinity) }
-            case let .failed(message) where ShippedFeatures.subscriptionLinking:
+            // Also when not offered: a failed load may hide an existing link.
+            case let .failed(message):
                 Section {
                     Text(message).foregroundStyle(.red)
                     Button("Retry") { Task { await viewModel.load() } }
                 }
-            case .loading, .ready, .failed:
+            case .loading, .ready:
                 EmptyView()
             }
 

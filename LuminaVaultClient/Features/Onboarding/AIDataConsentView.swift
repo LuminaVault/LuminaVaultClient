@@ -21,7 +21,7 @@ enum AIDataConsent {
     static let currentVersion = 2
     static let storageKey = "aiDataConsentVersion"
 
-    static let recipients = "Requests go to Anthropic (Claude). If Anthropic does not answer, a request can go to OpenRouter, which passes it to a model run by another company. If you add your own API key in Settings, requests go to that provider instead."
+    static let recipients = "Requests go to Anthropic (Claude). If Anthropic does not answer, a request can go to OpenRouter, which passes it to a model run by another company. If you add your own API key in Settings, requests go to that provider instead. When you save a link, its address can go to Jina, which reads the page."
 }
 
 struct AIDataConsentView: View {

@@ -53,6 +53,9 @@ struct LLMPreferencesPaneView: View {
                 routerAnalyticsSection
                 routerObjectiveSection
                 routerBudgetSection
+            } else if viewModel.hasSavedBudget {
+                // A saved hard limit can refuse calls, so it must stay liftable.
+                routerBudgetSection
             }
 
             modePickerSection

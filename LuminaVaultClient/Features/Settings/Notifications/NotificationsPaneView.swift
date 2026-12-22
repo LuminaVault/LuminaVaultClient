@@ -54,7 +54,9 @@ struct NotificationsPaneView: View {
                                 set: { newValue in Task { await vm.toggle(.chat, value: newValue) } }
                             )
                         )
-                        hermesRunsSection
+                        if ShippedFeatures.hermesAgents {
+                            hermesRunsSection
+                        }
                         meetingsSection
                     }
                 }

@@ -48,18 +48,25 @@ struct SettingsRootView: View {
                         // feature-catalog of advanced setup sits underneath.
                         // ─────────────────────────────────────────────────────
 
-                        LVSectionCard("Setup with Lumina") {
-                            SetupWithLuminaSection(onSend: {})
-                            // "Get started with Hermie" again. Clearing the
-                            // dismissal, going back to Home and closing this
-                            // sheet are one action from here; the shell owns
-                            // the first two because it owns the tab and the
-                            // coordinator. Hidden when no shell is hosting.
-                            if let reopenGuidedStart {
-                                LVSettingsDivider()
-                                LVSettingsButtonRow("Show me around", icon: .wandSparkle) {
-                                    reopenGuidedStart()
-                                    dismiss()
+                        // The prompts ask a Hermes server to do the setup.
+                        if ShippedFeatures.hermesAgents || reopenGuidedStart != nil {
+                            LVSectionCard(ShippedFeatures.hermesAgents ? "Setup with Lumina" : "Get started") {
+                                if ShippedFeatures.hermesAgents {
+                                    SetupWithLuminaSection(onSend: {})
+                                }
+                                // "Get started with Hermie" again. Clearing the
+                                // dismissal, going back to Home and closing this
+                                // sheet are one action from here; the shell owns
+                                // the first two because it owns the tab and the
+                                // coordinator. Hidden when no shell is hosting.
+                                if let reopenGuidedStart {
+                                    if ShippedFeatures.hermesAgents {
+                                        LVSettingsDivider()
+                                    }
+                                    LVSettingsButtonRow("Show me around", icon: .wandSparkle) {
+                                        reopenGuidedStart()
+                                        dismiss()
+                                    }
                                 }
                             }
                         }

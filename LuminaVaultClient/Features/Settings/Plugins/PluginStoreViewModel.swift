@@ -83,17 +83,23 @@ final class PluginStoreViewModel {
             }
             guard let catalog = loadedCatalog, let installs = loadedInstalls else { return }
             let bySlug = Dictionary(installs.items.map { ($0.pluginSlug, $0) }, uniquingKeysWith: { first, _ in first })
-            self.featured = featured?.items ?? []
+            self.featured = (featured?.items ?? []).filter { Self.isListed($0.slug, installs: bySlug) }
             premiumSlugs = Set((premium?.items ?? []).map(\.slug))
-            self.marketplace = marketplace?.items ?? []
+            self.marketplace = (marketplace?.items ?? []).filter { Self.isListed($0.slug, installs: bySlug) }
             state = .loaded(
-                catalog: catalog.items,
+                catalog: catalog.items.filter { Self.isListed($0.slug, installs: bySlug) },
                 installsBySlug: bySlug,
                 hermesSkills: hermes?.items ?? []
             )
         } catch {
             state = .error(message: Self.errorMessage(error))
         }
+    }
+
+    /// Leaves out a plugin that would do nothing, unless it is installed: then
+    /// it stays, so it can be removed.
+    static func isListed(_ slug: String, installs: [String: PluginInstallDTO]) -> Bool {
+        slug != "byok-embeddings" || ShippedFeatures.ownEmbeddingsKey || installs[slug] != nil
     }
 
     func refresh() async {

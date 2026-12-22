@@ -23,4 +23,7 @@ nonisolated enum ShippedFeatures {
     /// always asks Anthropic first and own-key chat always uses the chosen
     /// model, so they change little.
     static let modelRouter = false
+    /// The plugin that takes an own embeddings key. Production runs with
+    /// embeddings off for everyone, so the key would never be used.
+    static let ownEmbeddingsKey = false
 }

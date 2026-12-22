@@ -41,6 +41,11 @@ struct OfferedProvidersTests {
         #expect(shown.map(\.id) == ["provider:xai", "nous:portal"])
     }
 
+    @Test func `leaves out the embeddings key plugin only`() {
+        #expect(!PluginStoreViewModel.isListed("byok-embeddings", installs: [:]))
+        #expect(PluginStoreViewModel.isListed("readwise", installs: [:]))
+    }
+
     private static func row(
         _ id: String, _ kind: ConnectionKind, _ health: ConnectionHealth, _ provider: ProviderID? = nil,
     ) -> ConnectionSummaryDTO {

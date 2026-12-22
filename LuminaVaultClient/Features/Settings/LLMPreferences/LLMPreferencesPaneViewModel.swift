@@ -436,6 +436,13 @@ final class LLMPreferencesPaneViewModel {
         return routerProfiles.first { $0.id == selectedRouterProfileID }
     }
 
+    /// Whether the stored profile carries a limit. Read from the profile, not
+    /// the edited fields: clearing a field must not remove it before Save.
+    var hasSavedBudget: Bool {
+        guard let budget = selectedRouterProfile?.budget else { return false }
+        return (budget.softLimitUsdMicros ?? 0) > 0 || (budget.hardLimitUsdMicros ?? 0) > 0
+    }
+
     var latencyWeight: Int {
         max(0, 100 - Int(qualityWeight.rounded()) - Int(costWeight.rounded()))
     }
