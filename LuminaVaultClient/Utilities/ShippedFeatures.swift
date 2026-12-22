@@ -5,7 +5,7 @@
 // the "Do not market" table in marketing/features.md. Flip an entry to true in
 // the same change that makes the feature work end to end in production.
 
-enum ShippedFeatures {
+nonisolated enum ShippedFeatures {
     /// Best of N, Debate, Consensus, Specialists: ensembles are off in prod.
     static let multiModelAnswers = false
     /// Discord, Slack, Telegram, … per-user gateways need Docker in the API pod.
