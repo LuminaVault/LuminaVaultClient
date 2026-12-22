@@ -347,18 +347,19 @@ final class BaseHTTPClient: Sendable {
         path: String,
         method: HTTPMethod = .get,
         requiresAuth: Bool = true,
-        presentsPaywallOn402: Bool = true
+        presentsPaywallOn402: Bool = true,
+        expectsNotFound: Bool = false
     ) async throws -> (Data, String) {
         do {
             return try await fetchBytesOnce(
                 path: path, method: method, requiresAuth: requiresAuth,
-                presentsPaywallOn402: presentsPaywallOn402
+                presentsPaywallOn402: presentsPaywallOn402, expectsNotFound: expectsNotFound
             )
         } catch APIError.unauthorized where requiresAuth && refreshHandler != nil {
             try await performRefreshOrSignOut()
             return try await fetchBytesOnce(
                 path: path, method: method, requiresAuth: requiresAuth,
-                presentsPaywallOn402: presentsPaywallOn402
+                presentsPaywallOn402: presentsPaywallOn402, expectsNotFound: expectsNotFound
             )
         }
     }
@@ -367,7 +368,8 @@ final class BaseHTTPClient: Sendable {
         path: String,
         method: HTTPMethod,
         requiresAuth: Bool,
-        presentsPaywallOn402: Bool
+        presentsPaywallOn402: Bool,
+        expectsNotFound: Bool
     ) async throws -> (Data, String) {
         guard let url = URL(string: path, relativeTo: baseURL) else {
             throw APIError.invalidURL
@@ -407,7 +409,27 @@ final class BaseHTTPClient: Sendable {
                 }
                 throw APIError.paymentRequired(paywallID: hints?.paywallID, requiredTier: hints?.requiredTier)
             }
+            // A rate limit says how long to wait, and a caller loading many
+            // files (a note's images) waits and tries again. The server's plain
+            // limit is `{"error":{"message":"rate limit exceeded"}}` with a
+            // `Retry-After` header; only a body with a code of its own (an
+            // exhausted allowance, say) keeps its shape for the caller to read.
+            if http.statusCode == 429 {
+                let structured = StructuredAPIError.parse(from: data)
+                if structured?.code.isEmpty ?? true {
+                    let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
+                        ?? structured?.retryAfterSeconds.map(TimeInterval.init)
+                    throw APIError.rateLimited(retryAfter: retryAfter)
+                }
+            }
             guard (200..<300).contains(http.statusCode) else {
+                // A caller looking for a file in more than one place (a
+                // note's image) expects a 404. It is not a failure, and the
+                // report would write a vault path into the crash breadcrumbs
+                // for every miss.
+                if http.statusCode == 404, expectsNotFound {
+                    throw APIError.httpError(statusCode: 404, data: data)
+                }
                 await report(.httpStatus(method: method.rawValue, path: path, statusCode: http.statusCode, data: data))
                 throw APIError.httpError(statusCode: http.statusCode, data: data)
             }

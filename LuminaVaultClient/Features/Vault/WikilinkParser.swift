@@ -65,6 +65,15 @@ nonisolated enum WikilinkParser {
             let bodyStart = text.index(start, offsetBy: 2)
             guard let end = text[bodyStart...].range(of: "]]")?.lowerBound else { break }
             let fullEnd = text.index(end, offsetBy: 2)
+            // `![[…]]` is an embed, not a link. As a link it came out as
+            // `![label](luminavault-wikilink://…)`: an image with an address
+            // nothing can load, which drew as nothing at all. The note reader
+            // shows an embedded image (`NoteImageMarkdown`); any other embed
+            // stays as text.
+            if start > text.startIndex, text[text.index(before: start)] == "!" {
+                cursor = fullEnd
+                continue
+            }
             matches.append(Match(fullRange: start ..< fullEnd, bodyRange: bodyStart ..< end))
             cursor = fullEnd
         }

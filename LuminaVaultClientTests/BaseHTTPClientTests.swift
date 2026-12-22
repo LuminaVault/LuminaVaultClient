@@ -90,6 +90,51 @@ final class BaseHTTPClientTests: XCTestCase {
         XCTAssertEqual(contentType, "text/plain")
     }
 
+    func testFetchBytesReportsARateLimitWithItsWait() async {
+        MockURLProtocol.handler = { _ in
+            let response = HTTPURLResponse(
+                url: URL(string: "http://test.local/files/1")!,
+                statusCode: 429,
+                httpVersion: nil,
+                headerFields: ["Retry-After": "12"],
+            )!
+            // The server's own body for a plain limit.
+            return (response, Data(#"{"error":{"message":"rate limit exceeded"}}"#.utf8))
+        }
+
+        do {
+            _ = try await client.fetchBytes(path: "/files/1", requiresAuth: false)
+            XCTFail("Expected rateLimited")
+        } catch let APIError.rateLimited(retryAfter) {
+            XCTAssertEqual(retryAfter, 12)
+        } catch {
+            XCTFail("Wrong error: \(error)")
+        }
+    }
+
+    func testFetchBytesKeepsA429WithItsOwnCodeAsItWas() async {
+        let body = Data(#"{"error":{"code":"free_lane_exhausted","message":"Daily allowance used."}}"#.utf8)
+        MockURLProtocol.handler = { _ in
+            let response = HTTPURLResponse(
+                url: URL(string: "http://test.local/files/1")!,
+                statusCode: 429,
+                httpVersion: nil,
+                headerFields: nil,
+            )!
+            return (response, body)
+        }
+
+        do {
+            _ = try await client.fetchBytes(path: "/files/1", requiresAuth: false)
+            XCTFail("Expected httpError")
+        } catch let APIError.httpError(statusCode, data) {
+            XCTAssertEqual(statusCode, 429)
+            XCTAssertEqual(data, body)
+        } catch {
+            XCTFail("Wrong error: \(error)")
+        }
+    }
+
     // MARK: - HER-237: 401 auto-refresh interceptor
 
     private struct ProtectedEndpoint: Endpoint {

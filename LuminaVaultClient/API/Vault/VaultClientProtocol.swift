@@ -23,6 +23,11 @@ protocol VaultClientProtocol {
     /// Raw bytes for a single vault file. Returns (data, contentType).
     func readFile(relativePath: String) async throws -> (Data, String)
 
+    /// `readFile`, for a caller that looks in more than one place: nil when
+    /// there is no file at the path, and the miss is not reported as a failed
+    /// request.
+    func readFileIfPresent(relativePath: String) async throws -> (Data, String)?
+
     func moveFile(from: String, to: String) async throws -> VaultFileDTO
 
     func deleteFile(relativePath: String) async throws
@@ -99,4 +104,14 @@ extension VaultClientProtocol {
     func fileProperties(path _: String) async throws -> VaultFileProperties? { nil }
     func listViews() async throws -> [VaultSavedView] { [] }
     func query(_: VaultQueryRequest) async throws -> VaultQueryResponse { throw URLError(.unsupportedURL) }
+}
+
+extension VaultClientProtocol {
+    func readFileIfPresent(relativePath: String) async throws -> (Data, String)? {
+        do {
+            return try await readFile(relativePath: relativePath)
+        } catch APIError.httpError(statusCode: 404, data: _) {
+            return nil
+        }
+    }
 }

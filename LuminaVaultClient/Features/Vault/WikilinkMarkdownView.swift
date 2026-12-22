@@ -6,6 +6,16 @@ import MarkdownUI
 import SwiftUI
 
 struct WikilinkMarkdownView: View {
+    /// Which images the markdown may show.
+    enum Images {
+        /// None, and nothing is requested. The default, and the rule for
+        /// anything an AI wrote: chat, reflections, Today.
+        case none
+        /// A note's own: vault files, and images on other sites once the
+        /// reader asks for them.
+        case note(NotePlace)
+    }
+
     @Environment(\.lvPalette) private var palette
     /// Routes the app's own links (`luminavault://brief`, `…/memory/<id>`,
     /// `…/meeting/<id>`) in place. Optional: a preview or a reader outside
@@ -18,22 +28,31 @@ struct WikilinkMarkdownView: View {
     let vaultClient: VaultClientProtocol
     let memoryClient: MemoryClientProtocol
 
+    /// Present when this is a note: its images and the reader's say on the
+    /// ones from other sites.
+    @State private var noteImages: NoteImageStore?
     @State private var noteToOpen: VaultFileDTO?
     @State private var noteCandidates: [VaultFileDTO] = []
     @State private var memoryToShow: MemoryDTO?
     @State private var linkError: String?
     @State private var isResolvingLink = false
 
-    private var renderedMarkdown: String {
-        renderedMarkdownOverride ?? WikilinkParser.markdownByRenderingLinks(in: markdown)
+    /// The note's markdown with its images rewritten, when this is a note.
+    private var noteMarkdown: NoteImageMarkdown.Rendered? {
+        guard noteImages != nil, renderedMarkdownOverride == nil else { return nil }
+        return NoteImageMarkdown.render(markdown)
     }
 
     init(
         markdown: String,
         renderedMarkdown: String? = nil,
+        images: Images = .none,
         vaultClient: VaultClientProtocol,
         memoryClient: MemoryClientProtocol
     ) {
+        if case let .note(place) = images {
+            _noteImages = State(initialValue: NoteImageStore(note: place, vaultClient: vaultClient))
+        }
         self.markdown = markdown
         self.renderedMarkdownOverride = renderedMarkdown
         self.vaultClient = vaultClient
@@ -41,8 +60,14 @@ struct WikilinkMarkdownView: View {
     }
 
     var body: some View {
+        let note = noteMarkdown
         VStack(alignment: .leading, spacing: 10) {
-            markdownText
+            if let noteImages, let note, !note.remoteAddresses.isEmpty {
+                NoteRemoteImagesBanner(addresses: note.remoteAddresses, gate: noteImages.gate)
+            }
+            markdownText(
+                renderedMarkdownOverride ?? WikilinkParser.markdownByRenderingLinks(in: note?.markdown ?? markdown)
+            )
             if isResolvingLink {
                 ProgressView()
                     .controlSize(.small)
@@ -111,11 +136,29 @@ struct WikilinkMarkdownView: View {
     // pre-rewritten into standard markdown links by `renderedMarkdown`, and
     // taps route through the `\.openURL` action installed on `body`'s VStack —
     // so `[[note]]` / `[[memory:uuid]]` navigation is preserved.
-    private var markdownText: some View {
-        Markdown(renderedMarkdown)
-            .markdownTheme(.luminaVault(palette))
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
+    //
+    // Both image providers are always set. MarkdownUI's defaults load any
+    // address in the text as soon as it is drawn.
+    @ViewBuilder
+    private func markdownText(_ rendered: String) -> some View {
+        if let noteImages {
+            Markdown(rendered)
+                .markdownImageProvider(NoteBlockImageProvider(store: noteImages))
+                .markdownInlineImageProvider(NoteInlineImageProvider(store: noteImages))
+                .markdownTheme(.luminaVault(palette))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Images in a line of text are loaded once per identity, so
+                // "Show images" has to give the text a new one.
+                .id(noteImages.gate.revision)
+        } else {
+            Markdown(rendered)
+                .markdownImageProvider(NoImageProvider())
+                .markdownInlineImageProvider(NoInlineImageProvider())
+                .markdownTheme(.luminaVault(palette))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private var navigationLink: some View {

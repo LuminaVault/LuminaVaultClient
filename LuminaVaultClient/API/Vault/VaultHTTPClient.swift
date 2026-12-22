@@ -33,6 +33,15 @@ final class VaultHTTPClient: VaultClientProtocol {
         return try await client.fetchBytes(path: "/v1/vault/files/\(escaped)")
     }
 
+    func readFileIfPresent(relativePath: String) async throws -> (Data, String)? {
+        let escaped = VaultEndpoints.DeleteFile.escape(relativePath)
+        do {
+            return try await client.fetchBytes(path: "/v1/vault/files/\(escaped)", expectsNotFound: true)
+        } catch APIError.httpError(statusCode: 404, data: _) {
+            return nil
+        }
+    }
+
     func moveFile(from: String, to: String) async throws -> VaultFileDTO {
         try await moveFile(from: from, to: to, idempotencyKey: nil)
     }

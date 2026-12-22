@@ -112,6 +112,32 @@ final class BaseHTTPClientFailureReportingTests: XCTestCase {
         let failures = await sink.failures
         XCTAssertTrue(failures.isEmpty)
     }
+
+    func testAnExpectedMissIsNotReportedAndAnUnexpectedOneIs() async throws {
+        MockURLProtocol.handler = { request in Self.response(request, status: 404, body: "") }
+
+        // A note's image is looked for in several places: a miss there is not
+        // a failure, and its path must not end up in the crash breadcrumbs.
+        do {
+            _ = try await client.fetchBytes(
+                path: "/v1/vault/files/trips/photo.png", requiresAuth: false, expectsNotFound: true
+            )
+            XCTFail("expected APIError.httpError")
+        } catch APIError.httpError(let status, _) {
+            XCTAssertEqual(status, 404)
+        }
+        let quiet = await sink.failures
+        XCTAssertTrue(quiet.isEmpty)
+
+        do {
+            _ = try await client.fetchBytes(path: "/v1/vault/files/note.md", requiresAuth: false)
+            XCTFail("expected APIError.httpError")
+        } catch APIError.httpError(let status, _) {
+            XCTAssertEqual(status, 404)
+        }
+        let reported = await sink.failures
+        XCTAssertEqual(reported.map(\.path), ["/v1/vault/files/note.md"])
+    }
 }
 
 private actor FailureSink {
