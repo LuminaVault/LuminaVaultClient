@@ -53,7 +53,7 @@ final class VaultHTTPClient: VaultClientProtocol {
         _ = try await client.execute(VaultEndpoints.DeleteFile(relativePath: relativePath, idempotencyKey: idempotencyKey))
     }
 
-    // HER-212 — binary tar.gz response, so go through fetchBytes rather than
+    // HER-212 — binary ZIP response, so go through fetchBytes rather than
     // the JSON Endpoint pipeline. Returns the raw archive + Content-Type.
     func exportVault() async throws -> (Data, String) {
         try await client.fetchBytes(path: "/v1/vault/export")

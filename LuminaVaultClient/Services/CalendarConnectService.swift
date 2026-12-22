@@ -16,9 +16,17 @@ enum CalendarConnectError: LocalizedError {
     case badRedirect
     case session(Error)
 
+    /// The server's reason when another Google account was picked than the one
+    /// already in use. Calendar, Gmail and Drive share a single grant.
+    static let accountMismatch = "account_mismatch"
+
     var errorDescription: String? {
         switch self {
         case .cancelled: return nil
+        case .declined(Self.accountMismatch):
+            // Calendar and Gmail; the Drive backup has its own words for it.
+            return "Lumina uses one Google account, and Google Drive backup is using a different one. "
+                + "Choose the same account, or disconnect Google Drive in Settings, Privacy & Data first."
         case .declined(let reason):
             return reason.map { "Google declined the connection (\($0))." }
                 ?? "Google declined the connection."
@@ -63,7 +71,11 @@ final class CalendarConnectService: NSObject, ASWebAuthenticationPresentationCon
             session.prefersEphemeralWebBrowserSession = false
             session.start()
         }
+        try Self.checkCallback(callback)
+    }
 
+    /// Returns when the callback says `status=ok`; throws what it says otherwise.
+    static func checkCallback(_ callback: URL) throws {
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems
         let status = items?.first { $0.name == "status" }?.value
         switch status {

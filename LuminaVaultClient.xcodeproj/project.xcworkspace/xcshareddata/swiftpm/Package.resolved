@@ -78,8 +78,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/LuminaVault/LuminaVaultShared.git",
       "state" : {
-        "revision" : "103dc4662ab39cf9815d06a6e4717a771c6c57c5",
-        "version" : "5.36.0"
+        "revision" : "23dbea22b790343367c698795b3e7f79c6b11e26",
+        "version" : "5.37.0"
       }
     },
     {
