@@ -159,7 +159,9 @@ final class DriveBackupViewModelTests: XCTestCase {
             .status, .connect, .status, .save(DriveBackupPutRequest(enabled: true, intervalDays: 7)), .run,
         ])
         XCTAssertEqual(vm.notice, "Google Drive connected. Your first backup is on its way.")
+        XCTAssertEqual(vm.successes, 1)
         XCTAssertTrue(vm.isRunPending)
+        XCTAssertNil(vm.pendingLine, "the notice says it already")
         XCTAssertNil(vm.error)
         XCTAssertFalse(vm.isWorking)
     }
@@ -295,6 +297,189 @@ final class DriveBackupViewModelTests: XCTestCase {
         XCTAssertNil(vm.notice)
     }
 
+    // MARK: - A sign-in that is not finished yet
+
+    /// Signed in with Google, but the first reload failed: nothing started yet.
+    private func unfinished(
+        _ client: MockDriveBackupClient,
+        after: DriveBackupStatusDTO = .linked(enabled: false, lastOkAt: nil),
+    ) async -> DriveBackupViewModel {
+        var signIns = 0
+        let vm = DriveBackupViewModel(client: client, handoff: { _ in
+            signIns += 1
+            if signIns > 1 {
+                throw CalendarConnectError.cancelled
+            }
+            client.current = after
+            client.statusError = self.http(500)
+        })
+        await vm.load()
+        await vm.connect()
+        XCTAssertEqual(client.runs, 0)
+        XCTAssertTrue(vm.canRetry)
+        client.statusError = nil
+        return vm
+    }
+
+    func testACancelledLoadKeepsAnUnfinishedConnect() async {
+        let client = MockDriveBackupClient()
+        let vm = await unfinished(client)
+
+        let load = Task { await vm.load() }
+        client.whileReading = { load.cancel() }
+        await load.value
+        XCTAssertEqual(client.runs, 0)
+
+        await vm.load()
+        await vm.load()
+        XCTAssertEqual(client.runs, 1)
+        XCTAssertEqual(vm.notice, nil, "the second load is an ordinary one")
+    }
+
+    func testFinishingSurvivesTheCancelledLoadThatStartedIt() async {
+        let client = MockDriveBackupClient()
+        let vm = await unfinished(client)
+
+        let load = Task { await vm.load() }
+        client.whileSaving = { load.cancel() }
+        await load.value
+
+        XCTAssertEqual(client.runs, 1)
+        XCTAssertEqual(vm.notice, "Google Drive connected. Your first backup is on its way.")
+        XCTAssertNil(vm.error)
+        await vm.load()
+        XCTAssertEqual(client.runs, 1)
+    }
+
+    func testACancelledSecondSignInKeepsTheFirst() async {
+        let client = MockDriveBackupClient()
+        let vm = await unfinished(client)
+
+        await vm.connect()
+        XCTAssertEqual(client.runs, 0, "a cancelled sign-in starts nothing")
+        XCTAssertTrue(vm.canRetry, "the first one still needs a reload")
+
+        await vm.load()
+        await vm.load()
+        XCTAssertEqual(client.runs, 1)
+    }
+
+    func testChangingTheIntervalKeepsAnUnfinishedConnect() async {
+        let client = MockDriveBackupClient(.linked(needsReauth: true))
+        let vm = await unfinished(client, after: .linked())
+
+        await vm.setInterval(30)
+        XCTAssertTrue(vm.canRetry)
+
+        await vm.load()
+        await vm.load()
+        XCTAssertEqual(client.runs, 1)
+        XCTAssertEqual(vm.status?.intervalDays, 30)
+    }
+
+    func testTurningTheScheduleOffWhileUnfinishedStands() async {
+        let client = MockDriveBackupClient(.linked(needsReauth: true))
+        let vm = await unfinished(client, after: .linked())
+
+        await vm.setEnabled(false)
+        await vm.load()
+
+        XCTAssertEqual(vm.status?.enabled, false)
+        XCTAssertEqual(client.runs, 1)
+    }
+
+    func testDisconnectingOrBackingUpEndsAnUnfinishedConnect() async {
+        let disconnected = MockDriveBackupClient(.linked(needsReauth: true))
+        var vm = await unfinished(disconnected, after: .linked())
+        await vm.disconnect()
+        await vm.load()
+        XCTAssertEqual(disconnected.runs, 0)
+
+        let started = MockDriveBackupClient(.linked(needsReauth: true))
+        vm = await unfinished(started, after: .linked())
+        await vm.runNow()
+        await vm.load()
+        XCTAssertEqual(started.runs, 1)
+    }
+
+    func testAnUnansweredSaveIsTriedAgainAndARefusedOneIsNot() async {
+        for (failure, runs) in [
+            (CancellationError(), 1), (http(502), 1), (http(400), 0),
+        ] as [(Error, Int)] {
+            let client = MockDriveBackupClient()
+            client.saveError = failure
+            let vm = await loaded(client, grants: .linked(enabled: false))
+            await vm.connect()
+            XCTAssertEqual(client.runs, 0)
+
+            client.saveError = nil
+            await vm.load()
+            XCTAssertEqual(client.runs, runs, "\(failure)")
+        }
+    }
+
+    func testCancelledRequestsShowNoSystemText() async {
+        let client = MockDriveBackupClient(.linked())
+        client.saveError = CancellationError()
+        client.runError = CancellationError()
+        let vm = DriveBackupViewModel(client: client)
+        await vm.load()
+
+        await vm.setEnabled(false)
+        XCTAssertNil(vm.error)
+        await vm.runNow()
+        XCTAssertNil(vm.error)
+        XCTAssertNil(vm.notice)
+    }
+
+    // MARK: - At the same time
+
+    func testADoubleTapStartsOneAction() async {
+        let client = MockDriveBackupClient(.linked())
+        let vm = DriveBackupViewModel(client: client)
+        await vm.load()
+        client.whileRunning = {
+            XCTAssertEqual(vm.working, .run)
+            await vm.runNow()
+            await vm.connect()
+        }
+
+        await vm.runNow()
+
+        XCTAssertEqual(client.calls, [.status, .run])
+        XCTAssertNil(vm.working)
+    }
+
+    func testOverlappingLoadsFinishAConnectOnce() async {
+        let client = MockDriveBackupClient()
+        let vm = await unfinished(client)
+        client.whileReading = { await vm.load() }
+
+        await vm.load()
+
+        XCTAssertEqual(client.runs, 1)
+        XCTAssertEqual(vm.notice, "Google Drive connected. Your first backup is on its way.")
+    }
+
+    func testAnOlderFailedLoadDoesNotHideANewerAnswer() async {
+        for code in [404, 500] {
+            let client = MockDriveBackupClient(.linked())
+            client.statusError = http(code)
+            let vm = DriveBackupViewModel(client: client)
+            client.whileReading = {
+                XCTAssertTrue(vm.isLoading)
+                client.statusError = nil
+                await vm.load()
+            }
+
+            await vm.load()
+
+            XCTAssertNil(vm.error)
+            XCTAssertTrue(vm.isVisible)
+            XCTAssertFalse(vm.isLoading)
+        }
+    }
+
     // MARK: - Back up now
 
     func testRunNowIsPendingUntilTheServerReportsANewRun() async {
@@ -306,6 +491,8 @@ final class DriveBackupViewModelTests: XCTestCase {
         let queued = await vm.runNow()
 
         XCTAssertEqual(queued, true)
+        XCTAssertEqual(vm.successes, 1)
+        XCTAssertEqual(vm.pendingLine, "A backup is on its way. This can take a few minutes.")
         XCTAssertEqual(vm.notice, "Backup started.")
         XCTAssertTrue(vm.isRunPending)
         XCTAssertNil(vm.problem, "the old result is not news any more")
@@ -330,6 +517,7 @@ final class DriveBackupViewModelTests: XCTestCase {
         XCTAssertEqual(queued, false)
         XCTAssertEqual(vm.notice, "Lumina already started a backup within the last hour. Try again later.")
         XCTAssertFalse(vm.isRunPending)
+        XCTAssertEqual(vm.successes, 0, "no success haptic")
         XCTAssertEqual(client.calls, [.status, .run, .status], "the covering run may have ended")
     }
 
@@ -390,6 +578,21 @@ final class DriveBackupViewModelTests: XCTestCase {
         XCTAssertTrue(vm.isVisible)
     }
 
+    func testAStaleReadDoesNotBringBackConnected() async {
+        let client = MockDriveBackupClient(.linked())
+        let vm = DriveBackupViewModel(client: client)
+        await vm.load()
+        client.whileReading = {
+            client.statusError = self.http(500)
+            await vm.disconnect()
+        }
+
+        await vm.load()
+
+        XCTAssertNil(vm.status)
+        XCTAssertTrue(vm.canRetry)
+    }
+
     // MARK: - Copy
 
     func testProblemLines() async {
@@ -420,7 +623,31 @@ final class DriveBackupViewModelTests: XCTestCase {
         XCTAssertNotNil(vm.problem)
         let size = ByteCountFormatter.string(fromByteCount: 12_400_000, countStyle: .file)
         let when = Date(timeIntervalSinceNow: -7200).formatted(.relative(presentation: .named))
-        XCTAssertEqual(vm.lastBackupLine, "Last backup \(when), \(size).")
+        XCTAssertEqual(vm.lastBackupLine, "Last good backup \(when), \(size).")
+
+        let fine = DriveBackupViewModel(client: MockDriveBackupClient(.linked()))
+        await fine.load()
+        XCTAssertEqual(fine.lastBackupLine, "Last backup \(when), \(size).")
+    }
+
+    func testARejectedTokenIsNotConnectedButCanBeManaged() async {
+        let status = DriveBackupStatusDTO.linked(needsReauth: true)
+        XCTAssertFalse(status.connected)
+        let vm = DriveBackupViewModel(client: MockDriveBackupClient(status))
+        await vm.load()
+
+        XCTAssertTrue(vm.isLinked)
+        XCTAssertEqual(vm.connectLabel, "Reconnect Google Drive")
+        XCTAssertEqual(vm.problem?.hasPrefix("Google stopped accepting Lumina's access."), true)
+    }
+
+    func testDriveRefusingAWorkingTokenAlsoOffersReconnect() async {
+        let vm = DriveBackupViewModel(client: MockDriveBackupClient(.linked(lastStatus: "needs_reauth")))
+        await vm.load()
+
+        XCTAssertEqual(vm.status?.connected, true)
+        XCTAssertTrue(vm.isLinked)
+        XCTAssertEqual(vm.connectLabel, "Reconnect Google Drive")
     }
 
     func testLastBackupLineEdges() async {

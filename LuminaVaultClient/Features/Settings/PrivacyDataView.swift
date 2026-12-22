@@ -30,9 +30,7 @@ struct PrivacyDataView: View {
         }
         .task { await driveBackupViewModel.load() }
         .refreshable { await driveBackupViewModel.load() }
-        .sensoryFeedback(.success, trigger: driveBackupViewModel.notice) { _, notice in
-            hapticsEnabled && notice != nil
-        }
+        .sensoryFeedback(.success, trigger: driveBackupViewModel.successes) { _, _ in hapticsEnabled }
         .onChange(of: driveBackupViewModel.notice) { _, notice in announce(notice) }
         .onChange(of: driveBackupViewModel.error) { _, error in announce(error) }
         .navigationTitle("Privacy & Data")
@@ -107,7 +105,7 @@ struct PrivacyDataView: View {
             if let last = viewModel.lastExportAt {
                 Text("Last exported \(last.formatted(.relative(presentation: .named))).")
             } else {
-                Text("Streams a tar.gz archive of your vault. Open in Obsidian on iPad after importing into Files.")
+                Text("Streams a ZIP archive of your vault. Open in Obsidian on iPad after importing into Files.")
             }
         }
     }

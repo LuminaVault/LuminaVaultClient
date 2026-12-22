@@ -40,17 +40,20 @@ struct DriveBackupSection: View {
     @ViewBuilder
     private func statusRows(_ status: DriveBackupStatusDTO) -> some View {
         if status.connected {
-            Label(
-                status.accountEmail.map { "Connected as \($0)" } ?? "Connected",
-                systemImage: "person.crop.circle",
-            )
+            // Finishing a connect has no button of its own any more.
+            progressRow(viewModel.working == .connect && viewModel.connectLabel == nil) {
+                Label(
+                    status.accountEmail.map { "Connected as \($0)" } ?? "Connected",
+                    systemImage: "person.crop.circle",
+                )
+            }
         }
         if let problem = viewModel.problem {
             Label(problem, systemImage: "exclamationmark.triangle")
                 .font(.footnote)
                 .foregroundStyle(.red)
-        } else if viewModel.isRunPending {
-            Text(DriveBackupViewModel.pendingLine)
+        } else if let line = viewModel.pendingLine {
+            Text(line)
                 .font(.footnote)
         }
         if let line = viewModel.lastBackupLine {
@@ -62,18 +65,22 @@ struct DriveBackupSection: View {
 
     @ViewBuilder
     private func scheduleRows(_ status: DriveBackupStatusDTO) -> some View {
-        Toggle("Back up on a schedule", isOn: Binding(
+        Toggle(isOn: Binding(
             get: { status.enabled },
             set: { enabled in Task { await viewModel.setEnabled(enabled) } },
-        ))
+        )) {
+            progressRow(viewModel.working == .schedule) { Text("Back up on a schedule") }
+        }
         .disabled(viewModel.isWorking)
-        Picker("How often", selection: Binding(
+        Picker(selection: Binding(
             get: { status.intervalDays },
             set: { days in Task { await viewModel.setInterval(days) } },
         )) {
             ForEach(DriveBackupViewModel.intervals, id: \.days) { interval in
                 Text(interval.label).tag(interval.days)
             }
+        } label: {
+            progressRow(viewModel.working == .interval) { Text("How often") }
         }
         .disabled(viewModel.isWorking)
     }
@@ -90,8 +97,10 @@ struct DriveBackupSection: View {
                 .font(.footnote)
                 .foregroundStyle(.red)
             if viewModel.canRetry {
-                Button("Retry") { Task { await viewModel.load() } }
-                    .disabled(viewModel.isWorking)
+                Button { Task { await viewModel.load() } } label: {
+                    progressRow(viewModel.isLoading) { Text("Retry") }
+                }
+                .disabled(viewModel.isWorking || viewModel.isLoading)
             }
         }
     }
@@ -99,27 +108,47 @@ struct DriveBackupSection: View {
     @ViewBuilder
     private func actionRows(_ status: DriveBackupStatusDTO) -> some View {
         if let label = viewModel.connectLabel {
-            Button(label) { Task { await viewModel.connect() } }
-                .disabled(viewModel.isWorking)
+            Button { Task { await viewModel.connect() } } label: {
+                progressRow(viewModel.working == .connect) { Text(label) }
+            }
+            .disabled(viewModel.isWorking)
         }
         if status.connected {
-            Button("Back up now") { Task { await viewModel.runNow() } }
-                .disabled(viewModel.isWorking)
+            Button { Task { await viewModel.runNow() } } label: {
+                progressRow(viewModel.working == .run) { Text("Back up now") }
+            }
+            .disabled(viewModel.isWorking)
         }
         if viewModel.isLinked {
-            Button("Disconnect", role: .destructive) { showDisconnectConfirm = true }
-                .disabled(viewModel.isWorking)
-                .accessibilityHint(DriveBackupViewModel.disconnectNote)
-                .confirmationDialog(
-                    "Disconnect Google Drive?",
-                    isPresented: $showDisconnectConfirm,
-                    titleVisibility: .visible,
-                ) {
-                    Button("Disconnect", role: .destructive) { Task { await viewModel.disconnect() } }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text(DriveBackupViewModel.disconnectNote)
-                }
+            Button(role: .destructive) { showDisconnectConfirm = true } label: {
+                progressRow(viewModel.working == .disconnect) { Text("Disconnect") }
+            }
+            .disabled(viewModel.isWorking)
+            .accessibilityHint(DriveBackupViewModel.disconnectNote)
+            .confirmationDialog(
+                "Disconnect Google Drive?",
+                isPresented: $showDisconnectConfirm,
+                titleVisibility: .visible,
+            ) {
+                Button("Disconnect", role: .destructive) { Task { await viewModel.disconnect() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(DriveBackupViewModel.disconnectNote)
+            }
+        }
+    }
+
+    /// A spinner at the end of the row, as "Export my data" has.
+    @ViewBuilder
+    private func progressRow(_ inProgress: Bool, @ViewBuilder _ label: () -> some View) -> some View {
+        if inProgress {
+            HStack {
+                label()
+                Spacer()
+                ProgressView()
+            }
+        } else {
+            label()
         }
     }
 }

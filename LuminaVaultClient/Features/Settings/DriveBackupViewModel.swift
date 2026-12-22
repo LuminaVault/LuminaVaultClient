@@ -21,7 +21,6 @@ final class DriveBackupViewModel {
     static let summary = "Lumina saves a full export to a \"Lumina Backups\" folder in your Google Drive "
         + "and keeps the last 3. It can only see files it created."
     static let disconnectNote = "Disconnecting stops backups. Copies already in your Drive stay there."
-    static let pendingLine = "A backup is on its way. This can take a few minutes."
     static let intervals: [(days: Int, label: String)] = [
         (1, "Every day"), (7, "Every week"), (30, "Every month"),
     ]
@@ -29,18 +28,33 @@ final class DriveBackupViewModel {
     private(set) var status: DriveBackupStatusDTO?
     /// False once the server answered 404: it does not have the feature.
     private(set) var available = true
-    private(set) var isWorking = false
+    enum Action { case connect, schedule, interval, run, disconnect }
+
+    /// The action under way; there is only ever one.
+    private(set) var working: Action?
     private(set) var error: String?
     /// `error` is about reading the status, so reading again may clear it.
     private(set) var canRetry = false
     /// What the last action did, e.g. "Backup started."
     private(set) var notice: String?
+    /// Counts what went well, for the haptic. "Already started" is no success.
+    private(set) var successes = 0
 
     /// A run we queued, as the `lastRunAt` from before it.
     private struct QueuedRun { let previousRunAt: Date? }
     private var queuedRun: QueuedRun?
-    /// Google said yes, but no reload has confirmed it yet.
-    private var unfinishedConnect = false
+    /// Google said yes, but the backup that goes with it has not been asked
+    /// for. Kept until it is, or the server refuses, or the person disconnects
+    /// or starts a backup.
+    private struct PendingConnect {
+        /// Why it is waiting.
+        var message: String?
+        /// They set the switch themselves since, so leave it alone.
+        var scheduleChosen = false
+    }
+
+    private var pendingConnect: PendingConnect?
+    private var loads = 0
     /// Orders answers, so a slow read cannot overwrite something newer.
     private var lastTicket = 0
     private var shownTicket = 0
@@ -56,6 +70,14 @@ final class DriveBackupViewModel {
     }
 
     // MARK: - What the section shows
+
+    var isWorking: Bool {
+        working != nil
+    }
+
+    var isLoading: Bool {
+        loads > 0
+    }
 
     /// Nothing until the server has answered: a 404 must not flash a title.
     var isVisible: Bool {
@@ -101,31 +123,45 @@ final class DriveBackupViewModel {
         }
     }
 
-    /// The last good copy, which a later failure does not take away.
-    var lastBackupLine: String? {
-        status.flatMap { Self.lastBackupLine($0) }
+    /// Not while the notice says the same.
+    var pendingLine: String? {
+        guard isRunPending, problem == nil, notice?.hasSuffix(Self.onItsWay) != true else { return nil }
+        return "A backup is on its way. This can take a few minutes."
     }
 
-    static func lastBackupLine(_ status: DriveBackupStatusDTO, now: Date = Date()) -> String? {
+    private static let onItsWay = "is on its way."
+
+    /// The last good copy, which a later failure does not take away.
+    var lastBackupLine: String? {
+        status.flatMap { Self.lastBackupLine($0, afterProblem: problem != nil) }
+    }
+
+    static func lastBackupLine(
+        _ status: DriveBackupStatusDTO,
+        afterProblem: Bool = false,
+        now: Date = Date(),
+    ) -> String? {
         guard let date = status.lastOkAt else { return nil }
         let when = now.timeIntervalSince(date) < 60 ? "just now" : date.formatted(.relative(presentation: .named))
         let size = status.lastBytes.map { ", " + ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
-        return "Last backup \(when)\(size ?? "")."
+        return "\(afterProblem ? "Last good backup" : "Last backup") \(when)\(size ?? "")."
     }
 
     // MARK: - Actions
 
-    /// Reads the status. Starts nothing, unless a connect is still waiting for
-    /// its first successful read; that is used up by the first load to get one.
+    /// Reads the status. Starts nothing, unless a connect is still pending;
+    /// the first load to succeed finishes it.
     func load() async {
         guard !isWorking else { return }
-        let finishing = unfinishedConnect
-        guard await reload(), finishing else { return }
-        await work { await finishConnect() }
+        loads += 1
+        let loaded = await reload()
+        loads -= 1
+        guard loaded, pendingConnect != nil else { return }
+        await work(.connect) { await finishConnect() }
     }
 
     func connect() async {
-        await work {
+        await work(.connect) {
             do {
                 let start = try await client.connect()
                 guard let url = URL(string: start.authorizeURL) else {
@@ -136,21 +172,29 @@ final class DriveBackupViewModel {
             } catch CalendarConnectError.cancelled {
                 return // They closed the browser: not an error, and nothing to start.
             } catch {
-                self.error = Self.connectMessage(error)
+                if !error.isBenignCancellation {
+                    self.error = Self.connectMessage(error)
+                }
                 return
             }
-            unfinishedConnect = true
-            guard await reload() else { return }
+            pendingConnect = PendingConnect()
+            guard await reload() else {
+                pendingConnect?.message = error
+                return
+            }
             await finishConnect()
         }
     }
 
     func setEnabled(_ enabled: Bool) async {
-        await work { await save(enabled: enabled, intervalDays: status?.intervalDays ?? 7) }
+        await work(.schedule) {
+            guard await save(enabled: enabled, intervalDays: status?.intervalDays ?? 7) else { return }
+            pendingConnect?.scheduleChosen = true
+        }
     }
 
     func setInterval(_ days: Int) async {
-        await work { await save(enabled: status?.enabled ?? false, intervalDays: days) }
+        await work(.interval) { await save(enabled: status?.enabled ?? false, intervalDays: days) }
     }
 
     /// Whether a new run was queued: false when one from the last hour already
@@ -158,9 +202,11 @@ final class DriveBackupViewModel {
     @discardableResult
     func runNow() async -> Bool? {
         var queued: Bool?
-        await work {
+        await work(.run) {
+            pendingConnect = nil
             queued = await startRun()
             guard let queued else { return }
+            successes += queued ? 1 : 0
             notice = queued
                 ? "Backup started."
                 : "Lumina already started a backup within the last hour. Try again later."
@@ -169,7 +215,8 @@ final class DriveBackupViewModel {
     }
 
     func disconnect() async {
-        await work {
+        await work(.disconnect) {
+            pendingConnect = nil
             do {
                 try await client.disconnect()
             } catch {
@@ -182,42 +229,56 @@ final class DriveBackupViewModel {
             // A failed re-read must not leave "Connected" on screen.
             if await !reload() {
                 status = nil
+                shownTicket = lastTicket // nor may a read from before bring it back
             }
             notice = "Google Drive disconnected."
+            successes += 1
         }
     }
 
     // MARK: - Steps
 
     /// Runs one action at a time; a new one replaces the last one's outcome.
-    @discardableResult
-    private func work<T>(_ action: () async -> T) async -> T? {
-        guard !isWorking else { return nil }
-        isWorking = true
-        defer { isWorking = false }
+    private func work(_ action: Action, _ steps: () async -> Void) async {
+        guard !isWorking else { return }
+        working = action
+        defer { working = nil }
         actions += 1
         error = nil
         canRetry = false
         notice = nil
-        unfinishedConnect = false
-        return await action()
+        await steps()
+        guard let pendingConnect else { return }
+        // Still to be finished, which takes a load: keep Retry within reach.
+        error = error ?? pendingConnect.message ?? "Could not finish connecting Google Drive."
+        canRetry = true
+    }
+
+    /// In a task of its own: leaving the screen or letting go of a pull to
+    /// refresh cancels the load that got here, and must not stop this halfway.
+    private func finishConnect() async {
+        await Task { await turnOnAndBackUp() }.value
     }
 
     /// Connecting is the opt-in: schedule on, one backup started.
-    private func finishConnect() async {
-        unfinishedConnect = false
+    private func turnOnAndBackUp() async {
+        guard let pending = pendingConnect else { return }
         guard let status, status.connected else {
+            pendingConnect = nil
             error = "Google did not grant Drive access. Connect again and tick the Google Drive box."
             return
         }
         let hadBackup = status.lastOkAt != nil
-        if !status.enabled {
+        if !status.enabled, !pending.scheduleChosen {
             guard await save(enabled: true, intervalDays: status.intervalDays) else { return }
         }
+        // Before asking: an answer that gets lost must not mean a second backup.
+        pendingConnect = nil
         guard let queued = await startRun() else { return }
+        successes += 1
         let done = hadBackup ? "Google Drive reconnected." : "Google Drive connected."
         // Not queued: one from the last hour covers it, and may have ended already.
-        notice = queued ? "\(done) \(hadBackup ? "A backup" : "Your first backup") is on its way." : done
+        notice = queued ? "\(done) \(hadBackup ? "A backup" : "Your first backup") \(Self.onItsWay)" : done
     }
 
     @discardableResult
@@ -229,7 +290,14 @@ final class DriveBackupViewModel {
             show(saved, ticket: nextTicket())
             return true
         } catch {
+            if error.isBenignCancellation {
+                return false
+            }
             self.error = Self.message(error)
+            // A 4xx is the server's last word; anything else may work next time.
+            if let code = Self.httpStatus(error), (400 ..< 500).contains(code), working == .connect {
+                pendingConnect = nil
+            }
             return false
         }
     }
@@ -245,6 +313,9 @@ final class DriveBackupViewModel {
             }
             return queued
         } catch {
+            if error.isBenignCancellation {
+                return nil
+            }
             if Self.httpStatus(error) == 409 {
                 try? await read()
                 self.error = "Reconnect Google Drive to back up."
@@ -258,8 +329,9 @@ final class DriveBackupViewModel {
     /// Reads the status and reports how that went. True when it worked.
     private func reload() async -> Bool {
         let started = actions
+        let ticket = nextTicket()
         do {
-            try await read()
+            try await show(client.status(), ticket: ticket)
             guard started == actions else { return false }
             available = true
             error = nil
@@ -267,7 +339,7 @@ final class DriveBackupViewModel {
             notice = nil
             return true
         } catch {
-            guard started == actions, !error.isBenignCancellation else { return false }
+            guard started == actions, ticket > shownTicket, !error.isBenignCancellation else { return false }
             if Self.httpStatus(error) == 404 {
                 available = false
                 self.error = nil

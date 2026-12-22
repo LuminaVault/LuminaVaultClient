@@ -22,9 +22,11 @@ final class MockDriveBackupClient: DriveBackupClientProtocol {
     var connectError: Error?
     var runError: Error?
     var disconnectError: Error?
-    /// Runs inside `status()` after its answer is fixed, so a test can let
+    /// Run once inside the call after its answer is fixed, so a test can let
     /// something newer overtake it.
     var whileReading: (() async -> Void)?
+    var whileSaving: (() async -> Void)?
+    var whileRunning: (() async -> Void)?
     private(set) var calls: [Call] = []
 
     init(_ current: DriveBackupStatusDTO = .fixture()) {
@@ -38,18 +40,25 @@ final class MockDriveBackupClient: DriveBackupClientProtocol {
     func status() async throws -> DriveBackupStatusDTO {
         calls.append(.status)
         let answer = current
+        let failure = statusError
         if let hook = whileReading {
             whileReading = nil
             await hook()
         }
-        if let statusError {
-            throw statusError
+        try Task.checkCancellation() // as URLSession does
+        if let failure {
+            throw failure
         }
         return answer
     }
 
     func save(_ request: DriveBackupPutRequest) async throws -> DriveBackupStatusDTO {
         calls.append(.save(request))
+        if let hook = whileSaving {
+            whileSaving = nil
+            await hook()
+        }
+        try Task.checkCancellation()
         if let saveError {
             throw saveError
         }
@@ -67,6 +76,11 @@ final class MockDriveBackupClient: DriveBackupClientProtocol {
 
     func run() async throws -> DriveBackupRunResponse {
         calls.append(.run)
+        if let hook = whileRunning {
+            whileRunning = nil
+            await hook()
+        }
+        try Task.checkCancellation()
         if let runError {
             throw runError
         }
@@ -108,7 +122,8 @@ nonisolated extension DriveBackupStatusDTO {
         )
     }
 
-    /// Connected and on, last run two hours ago.
+    /// Connected and on, last run two hours ago. A token Google rejected
+    /// (`needsReauth`) is never `connected`: the server does not send both.
     static func linked(
         enabled: Bool = true,
         needsReauth: Bool = false,
@@ -117,7 +132,7 @@ nonisolated extension DriveBackupStatusDTO {
     ) -> DriveBackupStatusDTO {
         .fixture(
             enabled: enabled,
-            connected: true,
+            connected: !needsReauth,
             needsReauth: needsReauth,
             accountEmail: "me@example.com",
             lastRunAt: Date(timeIntervalSinceNow: -7200),
