@@ -110,11 +110,17 @@ final class PrivacyDataViewModel {
     private func writeToTempFile(data: Data, contentType: String) throws -> URL {
         let stamp = ISO8601DateFormatter().string(from: Date())
             .replacingOccurrences(of: ":", with: "-")
-        let ext = contentType.contains("gzip") || contentType.contains("tar") ? "tar.gz" : "bin"
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("luminavault-export-\(stamp).\(ext)")
+            .appendingPathComponent("luminavault-export-\(stamp).\(Self.fileExtension(for: contentType))")
         try data.write(to: url, options: .atomic)
         return url
+    }
+
+    /// The server sends a ZIP. Media types ignore case and may carry parameters.
+    private static func fileExtension(for contentType: String) -> String {
+        let type = contentType.prefix { $0 != ";" }.lowercased()
+        if type.contains("gzip") || type.contains("tar") { return "tar.gz" }
+        return type.contains("zip") ? "zip" : "bin"
     }
 
     // MARK: - Delete

@@ -81,7 +81,7 @@ final class MockVaultClient: VaultClientProtocol, @unchecked Sendable {
     }
 
     // HER-212 — scripted vault export bytes.
-    var exportVaultResult: Result<(Data, String), Error> = .success((Data("fake-tar".utf8), "application/gzip"))
+    var exportVaultResult: Result<(Data, String), Error> = .success((Data("fake-zip".utf8), "application/zip"))
     func exportVault() async throws -> (Data, String) {
         try exportVaultResult.get()
     }
