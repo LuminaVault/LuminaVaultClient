@@ -111,8 +111,7 @@ final class DriveBackupViewModel {
 
     var problem: String? {
         if needsReconnect {
-            return "Google stopped accepting Lumina's access. Reconnect Google Drive. "
-                + "If this happens every week, the Google app is still in testing mode."
+            return "Google stopped accepting Lumina's access. Reconnect Google Drive."
         }
         guard let status, status.connected, !isRunPending else { return nil }
         switch status.lastStatus {
