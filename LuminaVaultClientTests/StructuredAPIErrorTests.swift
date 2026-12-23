@@ -26,6 +26,27 @@ final class StructuredAPIErrorTests: XCTestCase {
         }
     }
 
+    /// The body the server's limiter sends. Its message is not for people.
+    func testThePlainLimitBecomesAWait() {
+        let error = APIError.tooManyRequests(
+            data: data(#"{"error":{"message":"rate limit exceeded"}}"#), retryAfterHeader: "42"
+        )
+        XCTAssertEqual(error.userFacingMessage, "Too many requests. Try again in 42 seconds.")
+    }
+
+    func testA429WithItsOwnMeaningKeepsItsBody() {
+        let cap = #"{"error":{"code":"usage_cap_exceeded","message":"Today's limit is used up.","cta":["add_key"]}}"#
+        let capped = APIError.tooManyRequests(data: data(cap), retryAfterHeader: "9000")
+        XCTAssertEqual(capped.userFacingMessage, "Today's limit is used up.")
+        XCTAssertEqual(capped.chatRecoveryActions, [.addKey])
+        XCTAssertEqual(BrainLoadErrors.friendly(capped), "Today's limit is used up.")
+
+        let daily = data(#"{"error":{"message":"daily_limit_reached"}}"#)
+        XCTAssertEqual(
+            APIError.tooManyRequests(data: daily, retryAfterHeader: nil).structuredError?.message, "daily_limit_reached"
+        )
+    }
+
     func testParsesFullEnvelope() {
         let parsed = StructuredAPIError.parse(
             from: data(#"{"error":{"code":"byok_keys_required","message":"Add an LLM API key.","cta":["add_key"]}}"#)

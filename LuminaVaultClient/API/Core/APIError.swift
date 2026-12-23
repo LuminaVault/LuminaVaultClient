@@ -61,6 +61,18 @@ nonisolated enum APIError: Error, LocalizedError {
         }
     }
 
+    /// The error for a 429. The server's plain limiter says only "rate limit
+    /// exceeded" and puts the wait in `Retry-After`. A body with a code (an
+    /// exhausted allowance), or one without that header (`daily_limit_reached`),
+    /// says something of its own and keeps its shape for the caller to read.
+    static func tooManyRequests(data: Data, retryAfterHeader: String?) -> APIError {
+        let retryAfter = retryAfterHeader.flatMap(TimeInterval.init)
+        if let structured = StructuredAPIError.parse(from: data), !structured.code.isEmpty || retryAfter == nil {
+            return .httpError(statusCode: 429, data: data)
+        }
+        return .rateLimited(retryAfter: retryAfter)
+    }
+
     /// Most limits last a minute, so a daily limit is named only when the wait
     /// is longer than an hour. The same sentences as the web's `rateLimitMessage`.
     static func rateLimitMessage(retryAfter: TimeInterval?) -> String {

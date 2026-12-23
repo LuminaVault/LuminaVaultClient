@@ -19,6 +19,8 @@ struct SettingsRootView: View {
     /// Opens with Data Access already pushed: where a Quick Assistant permission
     /// card sends you. The same screen the "Data Access" row opens.
     @State private var showingDataAccess: Bool
+    /// The server decides this from the account's plan. Off until it answers.
+    @State private var canBuildWorkflows = false
 
     /// `startAtDataAccess` seeds the push once, when the view is created. It is not
     /// re-applied from `.task` or `.onAppear`: those run again when the root
@@ -339,23 +341,27 @@ struct SettingsRootView: View {
                             LVSettingsDivider()
                             // Studio is not a tab. It is where the automations
                             // above are built and watched, so it lives beside
-                            // them; the subtitle names what it holds.
-                            LVSettingsRow(
-                                "Studio",
-                                icon: .wandSparkle,
-                                trailing: {
-                                    Text("Workflows")
-                                        .lvFont(.caption)
-                                        .foregroundStyle(palette.textSecondary)
-                                },
-                                destination: {
-                                    WorkflowListView(
-                                        client: workflowsClient,
-                                        memoryClient: memoryClient
-                                    )
-                                }
-                            )
-                            LVSettingsDivider()
+                            // them; the subtitle names what it holds. Hidden for
+                            // an account that cannot build one or buy a plan that can.
+                            if canBuildWorkflows || sellsPlans {
+                                LVSettingsRow(
+                                    "Studio",
+                                    icon: .wandSparkle,
+                                    trailing: {
+                                        Text("Workflows")
+                                            .lvFont(.caption)
+                                            .foregroundStyle(palette.textSecondary)
+                                    },
+                                    destination: {
+                                        WorkflowListView(
+                                            client: workflowsClient,
+                                            memoryClient: memoryClient,
+                                            sellsPlans: sellsPlans
+                                        )
+                                    }
+                                )
+                                LVSettingsDivider()
+                            }
                             LVSettingsRow("Notifications", icon: .bellBadge) {
                                 NotificationsPaneView(
                                     vm: NotificationsPaneViewModel(
@@ -371,7 +377,7 @@ struct SettingsRootView: View {
 
                         LVSectionCard("App") {
                             LVSettingsRow(
-                                BillingService.sellsPlans(appState.billingService) ? "Subscription" : "Usage",
+                                sellsPlans ? "Subscription" : "Usage",
                                 icon: .creditcard
                             ) {
                                 SubscriptionView()
@@ -410,6 +416,9 @@ struct SettingsRootView: View {
             }
             .lvBackground()
             .navigationTitle("Settings")
+            .task {
+                if let limits = try? await workflowsClient.limits() { canBuildWorkflows = limits.canAuthor }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -447,6 +456,8 @@ struct SettingsRootView: View {
     private var hermesRunsClient: any HermesRunsClientProtocol {
         HermesRunsHTTPClient(client: appState.makeHTTPClient())
     }
+
+    private var sellsPlans: Bool { BillingService.sellsPlans(appState.billingService) }
 
     /// Studio — `/v1/workflows`.
     private var workflowsClient: any WorkflowsClientProtocol {

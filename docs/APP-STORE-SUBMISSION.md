@@ -116,6 +116,11 @@ offering (4 packages, lowest tier first). Put `LV_RC_API_KEY` (the public
 - Functional links to Privacy Policy + Terms (EULA)
 - A visible **Restore Purchases** button
 
+**Fix before the first paid release:** `AppState` makes the `BillingService` only
+in `handleAuthSuccess`, so after a relaunch it is nil and `sellsPlans` is false.
+Plan, upgrade, Manage and Restore then stay hidden until the next sign-in. Make
+the service on session restore too, and only then turn enforcement on.
+
 ---
 
 ## 5. App Review notes

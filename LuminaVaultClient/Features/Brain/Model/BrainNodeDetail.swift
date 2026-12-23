@@ -16,9 +16,7 @@ nonisolated enum BrainLoadErrors {
             switch api {
             case .unauthorized: return "Session expired — sign in again."
             case .networkFailure: return "Network unavailable."
-            default:
-                if api.httpStatusCode == 429 { return APIError.rateLimitMessage(retryAfter: nil) }
-                return api.userFacingMessage
+            default: return api.userFacingMessage
             }
         }
         let text = (error as? LocalizedError)?.errorDescription ?? ""

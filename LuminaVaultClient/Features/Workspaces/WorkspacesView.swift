@@ -51,7 +51,7 @@ struct WorkspacesView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 TeamVaultSwitcher(viewModel: teamViewModel) {
-                    await vm.load()
+                    await vm.vaultChanged()
                 }
                 .padding(.vertical, 4)
                 Divider()

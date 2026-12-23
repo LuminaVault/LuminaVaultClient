@@ -16,9 +16,9 @@ nonisolated extension String {
     /// In order: note links with a label, other note links, a note link cut off
     /// at the end, web links, headings, bold and code marks.
     private static let snippetMarks: [(String, String)] = [
-        (#"\[\[[^\[\]|]*\|([^\[\]]*)\]\]"#, "$1"),
-        (#"\[\[([^\[\]]*)\]\]"#, "$1"),
-        (#"\[\[([^\[\]]*)$"#, "$1"),
+        (#"!?\[\[[^\[\]|]*\|([^\[\]]*)\]\]"#, "$1"),
+        (#"!?\[\[([^\[\]]*)\]\]"#, "$1"),
+        (#"!?\[\[(?:[^\[\]|]*\|)?([^\[\]]*)$"#, "$1"),
         (#"!?\[([^\[\]]*)\]\([^()\s]*\)"#, "$1"),
         (#"(^|\s)#{1,6}\s+"#, "$1"),
         (#"\*\*|`"#, ""),

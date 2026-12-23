@@ -30,9 +30,9 @@ Character limits are App Store Connect's. Counts are in brackets.
 
 > Save notes, links, photos and voice notes in one vault. Ask a question and get an answer from your own notes, with the notes it came from.
 
-**Keywords** [100/100, comma-separated, no spaces after commas; no competitor names]
+**Keywords** [99/100, comma-separated, no spaces after commas; no competitor names and no word from the subtitle]
 
-> second brain,notes,vault,AI,knowledge,markdown,capture,voice notes,journal,graph,MCP,research,memory
+> second brain,vault,AI,knowledge,markdown,capture,voice,journal,graph,MCP,research,memory,memo,ideas
 
 **Description** [1409/4000]
 
@@ -96,7 +96,8 @@ Do **not** reuse the marketing account `adademo`.
 - [x] Legal name FC2S on /privacy and /terms (2026-12-23).
 - [x] Placeholder testimonials are skipped, multi-model controls are hidden, and no "73%" statistic is left.
 - [x] Nothing leads to a paywall while billing enforcement is off (`BillingService.sellsPlans`).
-- [ ] Screenshots: iPhone 6.9" and iPad 13", real UI, synthetic data.
+- [x] Screenshots: iPhone 6.9" and iPad 13", real UI, synthetic data (Home, a note, Brain, Spaces). Sources and `compose.py` are in `marketing/app-store/`.
+- [ ] A first screenshot of a chat answer with its sources. It must be a real production answer, so it waits for the review account.
 - [ ] Review account on production, seeded, with its sign-in entered under App Review Information.
 - [ ] Age rating, content rights, price and countries, App Privacy answers (`APP-STORE-SUBMISSION.md` §2, "AI providers" as recipients of user content).
 - [ ] `CONFIG_RELEASE_XCCONFIG` repository secret and production signing, then the `App Store Release` workflow uploads the build.

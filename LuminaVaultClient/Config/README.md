@@ -70,7 +70,7 @@ The file-based plist is required for `CFBundleURLTypes`, which Google Sign-In ne
 | `X_CLIENT_ID` | X sign-in | Must match server `OAUTH_X_CLIENTID` |
 | `X_REDIRECT_SCHEME` | Info.plist `CFBundleURLTypes` | Bare scheme registered for the X callback (e.g. `luminavault-debug`) |
 | `X_REDIRECT_URI` | X sign-in callback | Full URI handed to X authorize; must share the scheme above and match X Developer Portal exactly |
-| `LV_RC_API_KEY` | RevenueCat SDK | Public iOS SDK key |
+| `LV_RC_API_KEY` | RevenueCat SDK | Public iOS SDK key. Leave it empty while nothing is on sale: `release.yml` rejects any `REPLACE_WITH` value |
 | `POSTHOG_PROJECT_TOKEN` | PostHog SDK | Public client token |
 | `POSTHOG_HOST` | PostHog SDK | Usually `https://us.i.posthog.com` |
 | `SENTRY_DSN` | Sentry SDK | Public client DSN |
