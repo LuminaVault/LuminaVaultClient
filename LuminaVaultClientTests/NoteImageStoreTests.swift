@@ -312,6 +312,7 @@ final class NoteImageStoreTests: XCTestCase {
             remote: { _ in
                 self.active += 1
                 try await Task.sleep(for: .seconds(60))
+                self.active -= 1
                 return picture
             },
         )
@@ -329,6 +330,8 @@ final class NoteImageStoreTests: XCTestCase {
         guard case .image = try await store.result(for: link("a.png")) else {
             return XCTFail("expected a picture")
         }
+        // Not one of them has answered: the vault's image did not wait.
+        XCTAssertEqual(active, NoteImageStore.remoteLoadsAtOnce)
         for task in slow {
             task.cancel()
         }

@@ -63,6 +63,35 @@ final class TapToLoadImageTests: XCTestCase {
         guard case .loaded = model.phase(for: url) else { return XCTFail("expected a picture") }
     }
 
+    func testAnImageInItsOwnAddressIsShownWithoutATapOrARequest() async throws {
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { _ in }
+        let url = try XCTUnwrap(URL(string: "data:image/png;base64," + picture.base64EncodedString()))
+        let model = TapToLoadImageModel()
+        model.showInline(url)
+        await model.load()
+        guard case .loaded = model.phase(for: url) else { return XCTFail("expected a picture") }
+
+        let broken = try XCTUnwrap(URL(string: "data:image/png;base64,AAAA"))
+        model.showInline(broken)
+        await model.load()
+        XCTAssertEqual(model.phase(for: broken), .unavailable)
+    }
+
+    func testOnlyAnInlineImageIsShownWithoutATap() async throws {
+        let model = model()
+        try model.showInline(address("a.png"))
+        await model.load()
+        XCTAssertEqual(asked, [])
+        XCTAssertEqual(try model.phase(for: address("a.png")), .held)
+    }
+
+    func testAnAddressThatCanNeverLoadHasNothingToTap() throws {
+        for address in ["http://site.example/a.png", "file:///a.png", "images/a.png"] {
+            let url = try XCTUnwrap(URL(string: address))
+            XCTAssertEqual(model().phase(for: url), .unavailable, address)
+        }
+    }
+
     func testAnswerForAnEarlierTapIsDropped() async throws {
         let first = try address("a.png")
         let later = try address("b.png")

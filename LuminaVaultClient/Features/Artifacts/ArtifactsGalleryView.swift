@@ -102,7 +102,7 @@ struct ArtifactsGalleryView: View {
 
     @ViewBuilder
     private func artifactImage(_ artifact: HermesArtifactDTO) -> some View {
-        if let url = URL(string: artifact.href), url.scheme == "http" || url.scheme == "https" {
+        if let url = URL(string: artifact.href), TapToLoadImageModel.canLoad(url) {
             TapToLoadImage(url: url, title: artifact.label, contentMode: .fill, minHeight: 108)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
         } else {

@@ -1,7 +1,8 @@
 // An image at an address an AI or a tool wrote: a job's result, a chat
 // preview, an artifact. Loading it tells that site it was looked at, and the
 // address itself can carry vault text out, so nothing is requested until the
-// reader taps it. "Always show" is for the reader's own notes and does not
+// reader taps it. An image written out in its own address (`data:`) asks no
+// one and is shown at once. "Always show" is for the reader's own notes and does not
 // count here: chat asks for each image too.
 
 import Observation
@@ -20,6 +21,8 @@ final class TapToLoadImageModel {
         case loading
         case loaded(UIImage)
         case failed
+        /// No site this app may ask, and no picture in the address itself.
+        case unavailable
     }
 
     /// The last tap. A new one, on the same image or another, is a new load.
@@ -35,7 +38,13 @@ final class TapToLoadImageModel {
     @ObservationIgnored private let decode: Decode
 
     init(
-        fetch: @escaping Fetch = { try await RemoteImageFetch.data(from: $0) },
+        fetch: @escaping Fetch = { url in
+            guard TapToLoadImageModel.isInline(url) else { return try await RemoteImageFetch.data(from: url) }
+            guard let data = NoteImageStore.data(fromDataURL: url.absoluteString) else {
+                throw NoteImageError.badResponse
+            }
+            return data
+        },
         decode: @escaping Decode = {
             await NoteImageDecoder.downsampled($0, maxPixel: NoteImageDecoder.blockPixels)
         },
@@ -44,10 +53,27 @@ final class TapToLoadImageModel {
         self.decode = decode
     }
 
+    static func isInline(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "data"
+    }
+
+    /// Whether there is anything to load: other sites are asked over HTTPS only.
+    static func canLoad(_ url: URL) -> Bool {
+        isInline(url) || url.scheme?.lowercased() == "https"
+    }
+
     /// What to show for `url`. A tap counts for the address it was made on: a
     /// view that is given another one asks again.
     func phase(for url: URL) -> Phase {
-        request?.url == url ? phase : .held
+        guard Self.canLoad(url) else { return .unavailable }
+        let current = request?.url == url ? phase : .held
+        return current == .failed && Self.isInline(url) ? .unavailable : current
+    }
+
+    /// Asks for an image that needs no site, once.
+    func showInline(_ url: URL) {
+        guard Self.isInline(url), request?.url != url else { return }
+        ask(for: url)
     }
 
     func ask(for url: URL) {
@@ -87,6 +113,7 @@ struct TapToLoadImage: View {
 
     var body: some View {
         content
+            .onChange(of: url, initial: true) { model.showInline(url) }
             .task(id: model.request) { await model.load() }
     }
 
@@ -107,6 +134,14 @@ struct TapToLoadImage: View {
                 .accessibilityLabel(title)
         case .failed:
             button("Could not load the image from \(site). Try again")
+        case .unavailable:
+            Text("This image cannot be shown.")
+                .font(.caption)
+                .foregroundStyle(palette.textSecondary)
+                .padding(8)
+                .frame(maxWidth: .infinity, minHeight: minHeight)
+                .background(palette.surface.opacity(0.4))
+                .accessibilityLabel("\(title). This image cannot be shown.")
         }
     }
 
@@ -124,6 +159,6 @@ struct TapToLoadImage: View {
         .buttonStyle(.plain)
         .foregroundStyle(palette.primary)
         .background(palette.surface.opacity(0.4))
-        .accessibilityHint(title)
+        .accessibilityLabel("\(text). \(title)")
     }
 }

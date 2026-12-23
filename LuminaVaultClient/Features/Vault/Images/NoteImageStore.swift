@@ -201,7 +201,7 @@ final class NoteImageStore {
     }
 
     /// The bytes of a base64 `data:` address.
-    private static func data(fromDataURL address: String) -> Data? {
+    static func data(fromDataURL address: String) -> Data? {
         guard let comma = address.firstIndex(of: ","),
               address[..<comma].lowercased().hasSuffix(";base64")
         else { return nil }
