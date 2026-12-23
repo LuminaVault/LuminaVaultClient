@@ -3,6 +3,7 @@
 // What Settings offers when production runs no Hermes and three providers are
 // supported, without losing anything a user set up before.
 
+import Foundation
 import LuminaVaultShared
 import Testing
 @testable import LuminaVaultClient
@@ -39,6 +40,14 @@ struct OfferedProvidersTests {
             Self.row("nous:portal", .nous, .connected),
         ])
         #expect(shown.map(\.id) == ["provider:xai", "nous:portal"])
+    }
+
+    @Test func `drops events about connections the app does not offer`() {
+        let kinds: [ConnectionKind] = [.server, .hermesServer, .hermesGateway, .calendar, .llmProvider]
+        let events = kinds.map {
+            ConnectionDiagnosticEventDTO(id: UUID(), occurredAt: .now, kind: $0, severity: .info, message: "")
+        }
+        #expect(ConnectionsHubViewModel.visible(events).map(\.kind) == [.server, .calendar, .llmProvider])
     }
 
     @Test func `leaves out the embeddings key plugin only`() {

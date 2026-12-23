@@ -47,7 +47,7 @@ struct RelatedMemoryRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: LVSpacing.xs) {
-            Text(item.snippet)
+            Text(item.snippet.plainMemorySnippet)
                 .lvFont(.body)
                 .lineLimit(3)
             HStack(spacing: LVSpacing.sm) {

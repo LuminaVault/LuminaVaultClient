@@ -225,7 +225,7 @@ private struct LearnedMemoryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: LVSpacing.sm) {
             VStack(alignment: .leading, spacing: LVSpacing.xs) {
-                Text(memory.snippet)
+                Text(memory.snippet.plainMemorySnippet)
                     .lvFont(.callout)
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(4)
