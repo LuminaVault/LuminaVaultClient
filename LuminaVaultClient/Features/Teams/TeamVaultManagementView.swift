@@ -13,27 +13,30 @@ struct TeamVaultManagementView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Invite member") {
-                    TextField("Email", text: $inviteEmail)
-                        .textContentType(.emailAddress)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                    Picker("Role", selection: $inviteRole) {
-                        Text("Viewer").tag("viewer")
-                        Text("Editor").tag("editor")
-                        Text("Admin").tag("admin")
-                    }
-                    Toggle("AI access", isOn: $inviteAI)
-                    Button("Send invitation", systemImage: "paperplane") {
-                        Task {
-                            isInviting = true
-                            if await viewModel.invite(email: inviteEmail, role: inviteRole, canUseAI: inviteAI) {
-                                inviteEmail = ""
-                            }
-                            isInviting = false
+                // An invitation travels by email only.
+                if Config.sendsEmail {
+                    Section("Invite member") {
+                        TextField("Email", text: $inviteEmail)
+                            .textContentType(.emailAddress)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                        Picker("Role", selection: $inviteRole) {
+                            Text("Viewer").tag("viewer")
+                            Text("Editor").tag("editor")
+                            Text("Admin").tag("admin")
                         }
+                        Toggle("AI access", isOn: $inviteAI)
+                        Button("Send invitation", systemImage: "paperplane") {
+                            Task {
+                                isInviting = true
+                                if await viewModel.invite(email: inviteEmail, role: inviteRole, canUseAI: inviteAI) {
+                                    inviteEmail = ""
+                                }
+                                isInviting = false
+                            }
+                        }
+                        .disabled(isInviting || !inviteEmail.contains("@"))
                     }
-                    .disabled(isInviting || !inviteEmail.contains("@"))
                 }
 
                 Section("Members") {
@@ -64,10 +67,12 @@ struct TeamVaultManagementView: View {
                                     .foregroundStyle(.secondary)
                             }
                             .swipeActions(edge: .leading) {
-                                Button("Resend", systemImage: "paperplane") {
-                                    Task { await viewModel.resendInvitation(invitation) }
+                                if Config.sendsEmail {
+                                    Button("Resend", systemImage: "paperplane") {
+                                        Task { await viewModel.resendInvitation(invitation) }
+                                    }
+                                    .tint(.blue)
                                 }
-                                .tint(.blue)
                             }
                             .swipeActions {
                                 Button("Revoke", systemImage: "xmark.circle", role: .destructive) {
