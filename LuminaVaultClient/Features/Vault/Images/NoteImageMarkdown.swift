@@ -55,6 +55,10 @@ nonisolated enum NoteImageMarkdown {
         /// Where the text of the list item being read starts, in columns.
         private var listContent: Int?
 
+        init(chars: [Character]) {
+            self.chars = chars
+        }
+
         mutating func run() {
             let budget = NoteImageMarkdown.budget(for: chars.count)
             while index < chars.count {
