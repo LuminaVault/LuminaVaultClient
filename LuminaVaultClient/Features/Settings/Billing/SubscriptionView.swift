@@ -36,7 +36,9 @@ struct SubscriptionView: View {
             if viewModel == nil {
                 viewModel = SubscriptionViewModel(billing: appState.billingService)
             }
-            if usageViewModel == nil, appState.billingService != nil {
+            // Not tied to the billing service: that exists only after a fresh
+            // sign-in, and usage is there on every launch.
+            if usageViewModel == nil {
                 let usage = UsageMetricsViewModel(client: appState.makeBillingClient())
                 usageViewModel = usage
                 await usage.refresh()
