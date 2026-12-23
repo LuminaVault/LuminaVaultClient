@@ -35,8 +35,8 @@ Code/config side is done; this is the portal-side data to paste. Items marked
 
 ## 2. App Privacy (the "nutrition label")
 
-Source of truth = `LuminaVaultClient/PrivacyInfo.xcprivacy`. Mirror these in
-ASC → App Privacy. All are **linked to the user's identity** (account-based app)
+Published in App Store Connect on 2026-12-23. `LuminaVaultClient/PrivacyInfo.xcprivacy`
+says the same: change both together, and the privacy policy if it is new data. All are **linked to the user's identity** (account-based app)
 and **not used for tracking** (no ad/attribution SDKs) — **[verify]** you do not
 run ATT-tracking; if PostHog is configured for cross-app/3rd-party linkage, flip
 "Tracking" to Yes and add an ATT prompt.
@@ -46,10 +46,12 @@ run ATT-tracking; if PostHog is configured for cross-app/3rd-party linkage, flip
 | Email address | Contact Info | App Functionality, Account | Yes | No |
 | Phone number | Contact Info | App Functionality (phone auth) | Yes | No |
 | Health | Health & Fitness | App Functionality | Yes | No |
+| Precise location | Location | App Functionality (location tag on a note or photo) | Yes | No |
 | Photos or Videos | User Content | App Functionality | Yes | No |
+| Audio data | User Content | App Functionality (voice notes) | Yes | No |
 | Other user content (notes/vault/messages) | User Content | App Functionality | Yes | No |
 | Customer support / other content | User Content | App Functionality | Yes | No |
-| User ID | Identifiers | App Functionality | Yes | No |
+| User ID | Identifiers | App Functionality, Analytics | Yes | No |
 | Purchase history | Purchases | App Functionality | Yes | No |
 | Product interaction | Usage Data | Analytics | Yes | No |
 | Crash data | Diagnostics | App Functionality | Yes | No |

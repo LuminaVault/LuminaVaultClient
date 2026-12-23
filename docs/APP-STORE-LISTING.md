@@ -100,6 +100,7 @@ Do **not** reuse the marketing account `adademo`.
 - [ ] A first screenshot of a chat answer with its sources. It must be a real production answer, so it waits for the review account.
 - [ ] Review account on production, seeded, with its sign-in entered under App Review Information.
 - [x] Age rating, content rights, price (free) and countries (all), 2026-12-23.
-- [ ] App Privacy answers on the App Store Connect website (`APP-STORE-SUBMISSION.md` §2, "AI providers" as recipients of user content).
+- [x] App Privacy answers published on the App Store Connect website (`APP-STORE-SUBMISSION.md` §2), 2026-12-23.
+- [ ] Name phone numbers, location tags and voice recordings in the privacy policy (web app).
 - [x] `CONFIG_RELEASE_XCCONFIG` repository secret and production signing (2026-12-23). The `App Store Release` workflow uploads the build.
 - [ ] Turn billing enforcement on only together with approved products: it brings the purchase screens back.
