@@ -902,9 +902,6 @@ private struct MessageRow: View {
     let vaultClient: (any VaultClientProtocol)?
     let memoryClient: (any MemoryClientProtocol)?
 
-    /// The images in this message the reader asked to see.
-    @State private var shownImageURLs: Set<URL> = []
-
     private var muse: LVMuseColors { palette.muse(colorScheme) }
 
     var body: some View {
@@ -951,30 +948,9 @@ private struct MessageRow: View {
             // and loading it tells that site the message was read and can
             // carry vault text out in the address. Each waits for a tap.
             ForEach(message.imageURLs, id: \.self) { url in
-                if shownImageURLs.contains(url) {
-                    AsyncImage(url: url) { phase in
-                        switch phase {
-                        case let .success(image):
-                            image.resizable().scaledToFit()
-                                .clipShape(RoundedRectangle(cornerRadius: LVMuse.cardRadius, style: .continuous))
-                        case .empty:
-                            ProgressView().frame(maxWidth: .infinity, minHeight: 120)
-                        case .failure:
-                            EmptyView()
-                        @unknown default:
-                            EmptyView()
-                        }
-                    }
+                TapToLoadImage(url: url, title: "Image in this message", minHeight: 60)
+                    .clipShape(RoundedRectangle(cornerRadius: LVMuse.cardRadius, style: .continuous))
                     .frame(maxWidth: 280)
-                } else {
-                    Button {
-                        shownImageURLs.insert(url)
-                    } label: {
-                        Label("Show image from \(url.host ?? "another site")", systemImage: "photo")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.bordered)
-                }
             }
             if !message.sources.isEmpty {
                 SourceChipRow(sources: message.sources)
