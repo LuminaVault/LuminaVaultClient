@@ -142,6 +142,9 @@ nonisolated enum RemoteImageFetch {
         configuration.urlCredentialStorage = nil
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 30
+        // A site that sends a byte now and then would otherwise hold one of
+        // the few loads that run at a time for as long as it liked.
+        configuration.timeoutIntervalForResource = 120
         return URLSession(configuration: configuration)
     }()
 
@@ -153,6 +156,10 @@ nonisolated enum RemoteImageFetch {
     /// this app will show: not an image by its own word, or larger than
     /// `maxBytes`, by its own word or by count as it arrives. Nothing past
     /// the limit is received.
+    ///
+    /// `@concurrent`: the bytes are counted one at a time, which is not work
+    /// for the main actor its caller runs on.
+    @concurrent
     static func data(from url: URL, session: URLSession, maxBytes: Int) async throws -> Data {
         guard url.scheme == "https" else { throw NoteImageError.badResponse }
         let (bytes, response) = try await session.bytes(from: url)

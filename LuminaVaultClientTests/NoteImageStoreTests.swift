@@ -320,8 +320,18 @@ final class NoteImageStoreTests: XCTestCase {
         XCTAssertEqual(size.height, 20)
     }
 
-    func testAFileThatClaimsAnAbsurdSizeIsNotDecoded() async throws {
-        // A real 4 by 4 picture whose header says 60,000 by 60,000.
+    func testAPictureOverThePixelLimitIsNotDecoded() {
+        // 30 by 20 is 600 pixels: over a limit of 100, well under the real one.
+        let picture = png(width: 30, height: 20)
+        XCTAssertNil(NoteImageDecoder.downsample(picture, maxPixel: 10, maxSourcePixels: 100))
+        XCTAssertNotNil(NoteImageDecoder.downsample(picture, maxPixel: 10, maxSourcePixels: 600))
+        XCTAssertNotNil(NoteImageDecoder.downsample(picture, maxPixel: 10))
+    }
+
+    func testAFileWhoseSizeCannotBeReadIsNotDecoded() async throws {
+        // A real 4 by 4 picture whose header was changed to say 60,000 by
+        // 60,000. ImageIO gives no size for it, and with no size there is
+        // no decode.
         var forged = png(width: 4, height: 4)
         let side = withUnsafeBytes(of: UInt32(60000).bigEndian) { Array($0) }
         forged.replaceSubrange(16 ..< 20, with: side)

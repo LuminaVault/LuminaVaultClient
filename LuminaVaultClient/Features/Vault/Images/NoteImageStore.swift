@@ -155,9 +155,12 @@ final class NoteImageStore {
         let width = CGFloat(min(link.width ?? Self.inlineWidth, Self.inlineWidth))
         switch try await result(for: link, maxPixel: Int(width * 3)) {
         case let .image(image):
+            // Built with a label, for what it is worth: the text view these
+            // go into did not pass it on to the accessibility tree when tried.
+            let spoken = Text(link.alt.isEmpty ? link.name : link.alt)
             guard let pixels = image.cgImage else { return Image(uiImage: image) }
             let scale = max(1, CGFloat(pixels.width) / width)
-            return Image(uiImage: UIImage(cgImage: pixels, scale: scale, orientation: .up))
+            return Image(pixels, scale: scale, orientation: .up, label: spoken)
         case let .problem(message):
             return Self.picture(of: message)
         }
@@ -182,10 +185,11 @@ final class NoteImageStore {
             .dynamicTypeSize(size)
         let renderer = ImageRenderer(content: text)
         renderer.scale = UITraitCollection.current.displayScale
-        guard let image = renderer.uiImage else { return Image(systemName: "photo") }
+        guard let pixels = renderer.cgImage else { return Image(systemName: "photo") }
         // A template: the renderer knows nothing of the theme, and the words
         // take the colour of the text they sit in.
-        return Image(uiImage: image).renderingMode(.template)
+        return Image(pixels, scale: renderer.scale, orientation: .up, label: Text(message))
+            .renderingMode(.template)
     }
 
     /// The bytes of a base64 `data:` address.
@@ -209,9 +213,9 @@ nonisolated enum NoteImageDecoder {
     static let maxSourcePixels = 250_000_000
     static let maxSourceSide = 65535
 
-    static func isDecodable(width: Int, height: Int) -> Bool {
+    static func isDecodable(width: Int, height: Int, maxPixels: Int = maxSourcePixels) -> Bool {
         width > 0 && height > 0 && width <= maxSourceSide && height <= maxSourceSide
-            && width * height <= maxSourcePixels
+            && width * height <= maxPixels
     }
 
     /// The size the file says it has, read from its header, with no pixel decoded.
@@ -224,10 +228,11 @@ nonisolated enum NoteImageDecoder {
         return (width, height)
     }
 
-    static func downsample(_ data: Data, maxPixel: Int) -> UIImage? {
+    static func downsample(_ data: Data, maxPixel: Int, maxSourcePixels: Int = maxSourcePixels) -> UIImage? {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions),
-              let size = pixelSize(of: source), isDecodable(width: size.width, height: size.height)
+              let size = pixelSize(of: source),
+              isDecodable(width: size.width, height: size.height, maxPixels: maxSourcePixels)
         else { return nil }
         let options = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
