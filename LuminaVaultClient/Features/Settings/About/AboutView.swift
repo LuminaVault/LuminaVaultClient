@@ -1,7 +1,7 @@
 // LuminaVaultClient/LuminaVaultClient/Features/Settings/About/AboutView.swift
 //
 // HER-298 — minimal About pane surfaced from Settings root. Houses the
-// app version + brand presence + social links + Apple-HIG required
+// app version + brand presence + website and support links + Apple-HIG required
 // "Rate" entry point + Terms / Privacy / support contact.
 //
 // Rate section: with an App Store ID configured (`AppStoreID` in Info.plist)
@@ -24,7 +24,6 @@ struct AboutView: View {
         List {
             heroSection
             rateSection
-            followSection
             connectSection
             legalSection
         }
@@ -81,22 +80,6 @@ struct AboutView: View {
         } footer: {
             Text("When on, LuminaVault may ask for a rating after a few saves to your vault, at most once every four months.")
                 .font(.caption)
-        }
-    }
-
-    // MARK: - Social
-
-    private var followSection: some View {
-        Section("Follow Lumina") {
-            Link(destination: Config.tiktokURL) {
-                Label("TikTok", systemImage: "music.note")
-            }
-            Link(destination: Config.xProfileURL) {
-                Label("X (Twitter)", systemImage: "x.circle")
-            }
-            Link(destination: Config.instagramURL) {
-                Label("Instagram", systemImage: "camera.aperture")
-            }
         }
     }
 

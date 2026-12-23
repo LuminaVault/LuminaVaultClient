@@ -21,8 +21,8 @@ Code/config side is done; this is the portal-side data to paste. Items marked
 | Subtitle (30 char) | Your AI knowledge vault **[decide]** |
 | Primary category | Productivity |
 | Secondary category | Utilities **[decide]** |
-| Content rights | Does **not** contain third-party content |
-| Age rating | Complete questionnaire → likely **17+** (unrestricted AI-generated content + user-generated content). **[decide]** |
+| Content rights | Uses third-party content (news headlines, links people save), with the rights to show it; set 2026-12-23 |
+| Age rating | Set 2026-12-23: user-generated content and health topics yes, everything else no or none (see `APP-STORE-LISTING.md`) |
 | Privacy Policy URL | `https://luminavault.fyi/privacy` |
 | License agreement | Apple standard EULA, or link `https://luminavault.fyi/terms` |
 | Support URL | `https://luminavault.fyi` **[decide — needs a support page/email]** |
