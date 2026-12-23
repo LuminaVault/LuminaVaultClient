@@ -153,7 +153,7 @@ nonisolated enum RemoteImageFetch {
     }
 
     /// The picture at `url`, given up as soon as it is known not to be one
-    /// this app will show: not an image by its own word, or larger than
+    /// this app will show: something else by its own word, or larger than
     /// `maxBytes`, by its own word or by count as it arrives. Nothing past
     /// the limit is received.
     ///
@@ -164,7 +164,7 @@ nonisolated enum RemoteImageFetch {
         guard url.scheme == "https" else { throw NoteImageError.badResponse }
         let (bytes, response) = try await session.bytes(from: url)
         guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode),
-              isImage(http.value(forHTTPHeaderField: "Content-Type")),
+              mayBeImage(http.value(forHTTPHeaderField: "Content-Type")),
               http.expectedContentLength <= Int64(maxBytes)
         else {
             bytes.task.cancel()
@@ -184,8 +184,11 @@ nonisolated enum RemoteImageFetch {
         return data
     }
 
-    static func isImage(_ contentType: String?) -> Bool {
-        guard let contentType else { return false }
-        return contentType.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("image/")
+    /// False when the site says it sent something else, such as an error page.
+    /// File stores often name no type, or only "bytes"; the decoder then
+    /// decides whether it is a picture.
+    static func mayBeImage(_ contentType: String?) -> Bool {
+        let type = (contentType ?? "").prefix { $0 != ";" }.trimmingCharacters(in: .whitespaces).lowercased()
+        return type.hasPrefix("image/") || ["", "application/octet-stream", "binary/octet-stream"].contains(type)
     }
 }

@@ -504,7 +504,13 @@ final class RemoteImageFetchTests: XCTestCase {
     func testAResponseThatIsNotAnImageIsRefused() async {
         await assertRefused("type=text/html&size=100&length=100")
         await assertRefused("type=application/json&size=10")
-        await assertRefused("size=100")
+    }
+
+    func testAFileStoreThatNamesNoImageTypeIsNotRefused() async throws {
+        let bytes = try await fetch("type=application/octet-stream&size=100&length=100")
+        XCTAssertEqual(bytes.count, 100)
+        let untyped = try await fetch("size=100")
+        XCTAssertEqual(untyped.count, 100)
     }
 
     func testAnImageThatSaysItIsTooLargeIsRefused() async {
@@ -531,9 +537,12 @@ final class RemoteImageFetchTests: XCTestCase {
     }
 
     func testContentTypesThatAreImages() {
-        XCTAssertTrue(RemoteImageFetch.isImage("image/png"))
-        XCTAssertTrue(RemoteImageFetch.isImage(" Image/JPEG; q=1"))
-        XCTAssertFalse(RemoteImageFetch.isImage("text/html; charset=utf-8"))
-        XCTAssertFalse(RemoteImageFetch.isImage(nil))
+        XCTAssertTrue(RemoteImageFetch.mayBeImage("image/png"))
+        XCTAssertTrue(RemoteImageFetch.mayBeImage(" Image/JPEG; q=1"))
+        XCTAssertTrue(RemoteImageFetch.mayBeImage("Binary/Octet-Stream"))
+        XCTAssertTrue(RemoteImageFetch.mayBeImage("application/octet-stream; charset=binary"))
+        XCTAssertTrue(RemoteImageFetch.mayBeImage(nil))
+        XCTAssertFalse(RemoteImageFetch.mayBeImage("text/html; charset=utf-8"))
+        XCTAssertFalse(RemoteImageFetch.mayBeImage("application/json"))
     }
 }

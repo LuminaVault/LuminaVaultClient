@@ -329,6 +329,40 @@ final class NoteImageMarkdownTests: XCTestCase {
         }
     }
 
+    func testBackticksFourSpacesInDoNotCloseAFence() {
+        let sources = [
+            "```\n    ```\n![a](https://example.com/a.png)\n```\n![b](https://example.com/b.png)",
+            "- item\n  ```\n      ```\n  ![a](https://example.com/a.png)\n  ```\n  ![b](https://example.com/b.png)",
+            "> ```\n> > ```\n> ![a](https://example.com/a.png)\n> ```\n> ![b](https://example.com/b.png)",
+        ]
+        for source in sources {
+            XCTAssertEqual(
+                NoteImageMarkdown.render(source).remoteAddresses, ["https://example.com/b.png"], source,
+            )
+        }
+    }
+
+    func testAFenceIsMeasuredFromTheItemItSitsIn() {
+        let sources = [
+            // Back in the outer item after a nested one.
+            "- x\n  - y\n\n  ```\n  ![a](https://example.com/a.png)\n     ```\n  ![b](https://example.com/b.png)",
+            // A ">" inside the block is code, not a quote.
+            "- x\n  ```\n  > q\n  ![a](https://example.com/a.png)\n  ```\n  ![b](https://example.com/b.png)",
+            // The list before a quote says nothing about the quote.
+            "- x\n\n> ```\n>     ```\n> ![a](https://example.com/a.png)\n> ```\n> ![b](https://example.com/b.png)",
+        ]
+        for source in sources {
+            XCTAssertEqual(
+                NoteImageMarkdown.render(source).remoteAddresses, ["https://example.com/b.png"], source,
+            )
+        }
+    }
+
+    func testAClosingFenceUpToThreeSpacesInStillCloses() {
+        let source = "```\n![a](https://example.com/a.png)\n   ```\n![b](https://example.com/b.png)"
+        XCTAssertEqual(NoteImageMarkdown.render(source).remoteAddresses, ["https://example.com/b.png"])
+    }
+
     // MARK: - Long notes
 
     /// Reading ahead for nothing is what made this slow, so that is what is

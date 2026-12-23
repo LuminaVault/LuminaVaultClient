@@ -52,8 +52,8 @@ nonisolated enum NoteImageMarkdown {
         /// No "]" lies between here and the position before it: an image
         /// that opens in that stretch has no end, and is not looked for.
         private var noBracketBefore = 0
-        /// Where the text of the list item being read starts, in columns.
-        private var listContent: Int?
+        /// The list items the line being read sits in, outermost first.
+        private var lists: [ListItem] = []
 
         init(chars: [Character]) {
             self.chars = chars
@@ -101,6 +101,13 @@ nonisolated enum NoteImageMarkdown {
 
         // MARK: Code
 
+        /// A list item: the quote marks before it, and the column where its
+        /// text starts, counted after them.
+        private struct ListItem {
+            var quotes: Int
+            var content: Int
+        }
+
         /// How a line begins: its quote marks, its indent, a list marker.
         private struct LineStart {
             /// The ">" marks.
@@ -114,7 +121,8 @@ nonisolated enum NoteImageMarkdown {
             var isBlank = false
         }
 
-        private func lineStart(at start: Int) -> LineStart {
+        /// No more than `quotes` quote marks are read: past those a ">" is text.
+        private func lineStart(at start: Int, quotes: Int = .max) -> LineStart {
             var line = LineStart()
             var at = start
             while let next = char(at) {
@@ -122,7 +130,7 @@ nonisolated enum NoteImageMarkdown {
                     line.indent += 1
                 } else if next == "\t" {
                     line.indent += 4
-                } else if next == ">", line.indent < 4 {
+                } else if next == ">", line.indent < 4, line.quotes < quotes {
                     line.quotes += 1
                     line.indent = 0
                     if char(at + 1) == " " {
@@ -180,18 +188,23 @@ nonisolated enum NoteImageMarkdown {
             let line = lineStart(at: index)
             var fenceAt = line.content
             var indent = line.indent
+            if !line.isBlank {
+                lists.removeAll {
+                    $0.quotes > line.quotes || ($0.quotes == line.quotes && $0.content > line.indent)
+                }
+            }
             if let marker = line.marker {
                 // "- ```": the fence is the first thing in the item.
-                listContent = line.indent + marker
+                lists.append(ListItem(quotes: line.quotes, content: line.indent + marker))
                 indent = line.indent + marker
                 fenceAt = line.content + marker
                 while let next = char(fenceAt), next == " " || next == "\t" {
                     fenceAt += 1
                 }
-            } else if !line.isBlank, let content = listContent, line.indent < content {
-                listContent = nil
             }
-            let item = listContent
+            // Columns are counted after the quote marks, so only an item at
+            // the same depth says anything about this line.
+            let item = lists.last { $0.quotes == line.quotes }?.content
             guard indent - (item ?? 0) < 4, let opening = fenceRun(at: fenceAt) else { return false }
             let firstLineEnd = lineEnd(from: opening.end)
             // "```x```" on one line is a code span, not a fence.
@@ -200,7 +213,7 @@ nonisolated enum NoteImageMarkdown {
             }
             var at = firstLineEnd
             while at < chars.count {
-                let inner = lineStart(at: at)
+                let inner = lineStart(at: at, quotes: line.quotes)
                 if inner.quotes < line.quotes {
                     break
                 }
@@ -208,7 +221,9 @@ nonisolated enum NoteImageMarkdown {
                     break
                 }
                 let next = lineEnd(from: at)
-                if let closing = fenceRun(at: inner.content), closing.mark == opening.mark,
+                // Four columns in it is code, and the block goes on.
+                if inner.indent - (item ?? 0) < 4,
+                   let closing = fenceRun(at: inner.content), closing.mark == opening.mark,
                    closing.length >= opening.length, chars[closing.end ..< next].allSatisfy(\.isWhitespace)
                 {
                     at = next

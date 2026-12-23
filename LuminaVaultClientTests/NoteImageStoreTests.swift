@@ -304,9 +304,53 @@ final class NoteImageStoreTests: XCTestCase {
         guard case .image = try await waiting.value else { return XCTFail("expected a picture") }
     }
 
+    func testSlowSitesDoNotHoldUpTheVaultsImages() async throws {
+        let picture = png(width: 8, height: 8)
+        let fetcher = NoteImageFetcher(
+            read: { _ in picture },
+            list: { _ in [] },
+            remote: { _ in
+                self.active += 1
+                try await Task.sleep(for: .seconds(60))
+                self.active -= 1
+                return picture
+            },
+        )
+        let gate = gate()
+        let addresses = (0 ..< 8).map { "https://slow.example/\($0).png" }
+        gate.show(addresses)
+        let store = NoteImageStore(note: note, gate: gate, fetcher: fetcher)
+        let slow = addresses.map { address in
+            Task { @MainActor in try await store.result(for: NoteImageLink(source: .remote(address), width: nil, alt: "")) }
+        }
+        for _ in 0 ..< 50 {
+            await Task.yield()
+        }
+        XCTAssertEqual(active, NoteImageStore.remoteLoadsAtOnce)
+        guard case .image = try await store.result(for: link("a.png")) else {
+            return XCTFail("expected a picture")
+        }
+        // Not one of them has answered: the vault's image did not wait.
+        XCTAssertEqual(active, NoteImageStore.remoteLoadsAtOnce)
+        for task in slow {
+            task.cancel()
+        }
+    }
+
+    func testOnlyAJPEGMayHaveTheMostPixels() throws {
+        let photo = try XCTUnwrap(UIImage(data: png(width: 8, height: 8))?.jpegData(compressionQuality: 1))
+        let jpeg = try XCTUnwrap(CGImageSourceCreateWithData(photo as CFData, nil))
+        let drawing = try XCTUnwrap(CGImageSourceCreateWithData(png(width: 8, height: 8) as CFData, nil))
+        XCTAssertEqual(NoteImageDecoder.maxPixels(for: jpeg), NoteImageDecoder.maxJPEGPixels)
+        XCTAssertEqual(NoteImageDecoder.maxPixels(for: drawing), NoteImageDecoder.maxSourcePixels)
+    }
+
     func testSizesNoPictureHasAreRefused() {
         XCTAssertTrue(NoteImageDecoder.isDecodable(width: 8064, height: 6048))
-        XCTAssertTrue(NoteImageDecoder.isDecodable(width: 16320, height: 12240))
+        XCTAssertFalse(NoteImageDecoder.isDecodable(width: 16320, height: 12240))
+        XCTAssertTrue(NoteImageDecoder.isDecodable(
+            width: 16320, height: 12240, maxPixels: NoteImageDecoder.maxJPEGPixels,
+        ))
         XCTAssertFalse(NoteImageDecoder.isDecodable(width: 30000, height: 30000))
         XCTAssertFalse(NoteImageDecoder.isDecodable(width: 70000, height: 10))
         XCTAssertFalse(NoteImageDecoder.isDecodable(width: 0, height: 10))
