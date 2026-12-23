@@ -102,6 +102,6 @@ Do **not** reuse the marketing account `adademo`.
 - [x] Age rating, content rights, price (free) and countries (all), 2026-12-23.
 - [x] App Privacy answers published on the App Store Connect website (`APP-STORE-SUBMISSION.md` §2), 2026-12-23.
 - [ ] Name phone numbers, location tags and voice recordings in the privacy policy (web app).
-- [x] Phone sign-in, email codes and password reset are hidden (`Config.sendsSignInCodes`): production has no SMS or email provider, so no code arrives.
+- [x] Phone sign-in, email codes, password reset and team invitations are hidden (`Config.sendsTexts`, `Config.sendsEmail`): production has no SMS or email provider, so none of them arrives.
 - [x] `CONFIG_RELEASE_XCCONFIG` repository secret and production signing (2026-12-23). The `App Store Release` workflow uploads the build.
 - [ ] Turn billing enforcement on only together with approved products: it brings the purchase screens back.

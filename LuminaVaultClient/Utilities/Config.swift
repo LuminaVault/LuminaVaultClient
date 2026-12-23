@@ -78,11 +78,14 @@ nonisolated enum Config {
         infoString("LV_SUPPORT_EMAIL") ?? "fernando@facorreia.com"
     }
 
-    /// Whether the service can send sign-in and reset codes. Production has no
-    /// SMS or email provider (`SMS_KIND` and `EMAIL_KIND` are `logging`), so a
-    /// code never arrives. Turn this on together with a provider: it brings
-    /// back phone, email code and password reset.
-    static let sendsSignInCodes = false
+    /// Whether the service can send email. Production has no provider
+    /// (`EMAIL_KIND` is `logging`), so nothing it "sends" arrives. Turn this on
+    /// together with a provider: it brings back the email code, the password
+    /// reset and team invitations.
+    static let sendsEmail = false
+
+    /// The same for text messages (`SMS_KIND`): brings back phone sign-in.
+    static let sendsTexts = false
 
     /// Opens a message to support for someone who forgot their password.
     static var passwordHelpURL: URL? {

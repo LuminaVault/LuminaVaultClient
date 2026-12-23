@@ -55,9 +55,8 @@ final class AuthLandingViewTests: XCTestCase {
         let offered = AuthProviderOption.configured
         XCTAssertTrue(offered.contains(.apple))
         XCTAssertTrue(offered.contains(.passkey))
-        XCTAssertEqual(offered.contains(.phone), Config.sendsSignInCodes)
-        XCTAssertEqual(offered.contains(.email), Config.sendsSignInCodes)
-        XCTAssertFalse(Config.sendsSignInCodes, "Production has no SMS or email provider yet")
+        XCTAssertFalse(offered.contains(.phone), "Production has no SMS provider yet")
+        XCTAssertFalse(offered.contains(.email), "Production has no email provider yet")
     }
 
     func testForgottenPasswordWritesToSupport() throws {

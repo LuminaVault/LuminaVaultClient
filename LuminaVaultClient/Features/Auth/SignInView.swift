@@ -72,7 +72,7 @@ struct SignInView: View {
     /// writes to support instead of opening a flow that never finishes.
     @ViewBuilder
     private var forgotPassword: some View {
-        if Config.sendsSignInCodes {
+        if Config.sendsEmail {
             NavigationLink("Forgot password?") {
                 ForgotPasswordView(vm: vm)
             }
