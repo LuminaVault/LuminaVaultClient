@@ -1,6 +1,6 @@
-@testable import LuminaVaultClient
 import UIKit
 import XCTest
+@testable import LuminaVaultClient
 
 @MainActor
 final class TapToLoadImageTests: XCTestCase {
