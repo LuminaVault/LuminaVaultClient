@@ -9,9 +9,11 @@ extension View {
         modifier(LVPulseModifier(active: active))
     }
 
-    /// Tap feedback: scale down + brief glow flash on press, palette-tinted.
+    /// Tap feedback for a `Button` or `NavigationLink`: scale down + brief glow
+    /// flash on press, palette-tinted. It replaces `.buttonStyle(.plain)`; the
+    /// innermost style wins, so do not set both.
     func lvGlowPress() -> some View {
-        modifier(LVGlowPressModifier())
+        buttonStyle(LVGlowPressStyle())
     }
 }
 
@@ -37,21 +39,19 @@ private struct LVPulseModifier: ViewModifier {
     private var glow: Double { active && !reduceMotion ? 0.4 + Double(phase) * 0.4 : 0 }
 }
 
-private struct LVGlowPressModifier: ViewModifier {
+/// A button style, not a drag gesture that starts at zero distance: that one
+/// won against the scroll view, so a list could not be scrolled by a drag that
+/// began on one of its rows.
+private struct LVGlowPressStyle: ButtonStyle {
     @Environment(\.lvPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @GestureState private var isPressed = false
 
-    func body(content: Content) -> some View {
-        content
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
             // Under Reduce Motion the press keeps its glow but drops the
             // scale — the feedback survives, the movement doesn't.
-            .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
-            .shadow(color: palette.glowPrimary.opacity(isPressed ? 0.6 : 0), radius: 16)
-            .lvAnimation(LVMotion.snap, value: isPressed)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .updating($isPressed) { _, state, _ in state = true }
-            )
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .shadow(color: palette.glowPrimary.opacity(configuration.isPressed ? 0.6 : 0), radius: 16)
+            .lvAnimation(LVMotion.snap, value: configuration.isPressed)
     }
 }

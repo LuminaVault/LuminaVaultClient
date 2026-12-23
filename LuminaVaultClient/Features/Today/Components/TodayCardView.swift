@@ -58,7 +58,6 @@ struct TodayCardView: View {
                     .stroke(highlighted ? palette.accent : Color.clear, lineWidth: 2)
             )
         }
-        .buttonStyle(.plain)
         .lvGlowPress()
     }
 

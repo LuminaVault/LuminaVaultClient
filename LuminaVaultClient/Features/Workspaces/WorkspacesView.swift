@@ -54,7 +54,9 @@ struct WorkspacesView: View {
                 .padding(.vertical, 4)
                 Divider()
             }
-            .background(.bar)
+            // By default a background also fills the safe area above it, which
+            // here is the navigation bar: it painted over the large title.
+            .background(.bar, ignoresSafeAreaEdges: .horizontal)
         }
         .task { await teamViewModel.load() }
         .navigationTitle("Spaces")

@@ -247,19 +247,16 @@ private struct AuthLandingButton: View {
             NavigationLink {
                 PhoneEntryView(vm: vm)
             } label: { card }
-                .buttonStyle(.plain)
-                .simultaneousGesture(TapGesture().onEnded { action() })
                 .lvGlowPress()
+                .simultaneousGesture(TapGesture().onEnded { action() })
         case .email:
             NavigationLink {
                 EmailMagicLinkView(vm: vm)
             } label: { card }
-                .buttonStyle(.plain)
-                .simultaneousGesture(TapGesture().onEnded { action() })
                 .lvGlowPress()
+                .simultaneousGesture(TapGesture().onEnded { action() })
         default:
             Button(action: action) { card }
-                .buttonStyle(.plain)
                 .lvGlowPress()
         }
     }

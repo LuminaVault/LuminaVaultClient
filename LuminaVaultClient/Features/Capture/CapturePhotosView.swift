@@ -54,9 +54,9 @@ struct CapturePhotosView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, LVSpacing.md)
+                .lvGlowStroke(cornerRadius: LVRadius.pill, intensity: 0.55)
+                .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .lvGlowStroke(cornerRadius: LVRadius.pill, intensity: 0.55)
             .lvGlowPress()
             .photosPicker(
                 isPresented: $isPickingPhotos,
