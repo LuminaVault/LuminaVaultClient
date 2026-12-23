@@ -214,7 +214,7 @@ struct KnowledgeReasoningViewModelTests {
         let vm = KnowledgeReasoningViewModel(client: client)
         vm.query = "Why?"
         await vm.reason()?.value
-        #expect(vm.error == "You've hit today's limit. Try again later.")
+        #expect(vm.error == "Too many requests. Try again in a minute.")
 
         client.explainReply = { _ in throw APIError.networkFailure(URLError(.notConnectedToInternet)) }
         await vm.explainNodes(from: UUID(), to: UUID()).value

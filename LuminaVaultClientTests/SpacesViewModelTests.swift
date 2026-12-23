@@ -36,6 +36,24 @@ final class SpacesViewModelTests: XCTestCase {
         XCTAssertEqual(Set(sut.visibleSpaces.map(\.slug)), ["ai", "work"])
     }
 
+    func testAnotherVaultStartsWithoutTheOldSpacesOrFilters() async {
+        let mock = MockSpacesClient()
+        mock.listResult = .success([SpaceDTO.stub(name: "AI", slug: "ai", category: "ai")])
+        let sut = SpacesViewModel(spacesClient: mock)
+        await sut.load()
+        sut.selectedCategory = "ai"
+        sut.searchQuery = "a"
+
+        mock.listResult = .success([SpaceDTO.stub(name: "Trips", slug: "trips")])
+        await sut.vaultChanged()
+        XCTAssertEqual(sut.visibleSpaces.map(\.slug), ["trips"])
+
+        mock.listResult = .failure(URLError(.notConnectedToInternet))
+        await sut.vaultChanged()
+        XCTAssertTrue(sut.spaces.isEmpty)
+        XCTAssertNotNil(sut.error)
+    }
+
     func testSearchQueryFiltersByName() async {
         let mock = MockSpacesClient()
         mock.listResult = .success([

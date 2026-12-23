@@ -53,26 +53,26 @@ struct LVCaptureToolbar: View {
                 }
                 .padding(.vertical, LVSpacing.md)
                 .padding(.horizontal, LVSpacing.xl)
-            }
-            .buttonStyle(.plain)
-            .background {
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                palette.glowPrimary.opacity(0.30),
-                                palette.glowSecondary.opacity(0.18)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
+                .background {
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    palette.glowPrimary.opacity(0.30),
+                                    palette.glowSecondary.opacity(0.18)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
                         )
-                    )
-                Capsule()
-                    .stroke(palette.glowPrimary.opacity(0.7), lineWidth: 1.2)
+                    Capsule()
+                        .stroke(palette.glowPrimary.opacity(0.7), lineWidth: 1.2)
+                }
+                .shadow(color: palette.glowPrimary.opacity(canSave ? 0.55 : 0.0), radius: 18)
+                .opacity(canSave ? 1 : 0.4)
+                .lvPulse(active: saving)
+                .contentShape(.capsule)
             }
-            .shadow(color: palette.glowPrimary.opacity(canSave ? 0.55 : 0.0), radius: 18)
-            .opacity(canSave ? 1 : 0.4)
-            .lvPulse(active: saving)
             .lvGlowPress()
             .disabled(!canSave || saving)
         }

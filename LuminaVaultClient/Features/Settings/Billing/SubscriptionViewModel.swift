@@ -45,9 +45,16 @@ final class SubscriptionViewModel {
         billing?.daysRemaining
     }
 
+    /// False while the server enforces no plan: the pane then shows usage
+    /// only, with no plan, trial, upgrade or restore.
+    var sellsPlans: Bool {
+        BillingService.sellsPlans(billing)
+    }
+
     /// True when the "Upgrade" CTA should be visible. Pro users on the
     /// paid tier already have access; ultimate users have no upsell.
     var canUpgrade: Bool {
+        guard sellsPlans else { return false }
         switch currentTier {
         case .free, .trial, .lapsed, .archived: return true
         case .pro:                       return true   // upsell to ultimate

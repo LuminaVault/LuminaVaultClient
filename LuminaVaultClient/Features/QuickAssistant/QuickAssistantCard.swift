@@ -115,6 +115,8 @@ struct QuickAssistantCard: View {
     /// A failed turn's recovery button (Upgrade, Add API key). The shell
     /// closes the card and opens the paywall or Settings.
     var onRecovery: (ChatRecoveryAction) -> Void = { _ in }
+    /// False while nothing is on sale, so a failed turn offers no Upgrade.
+    var offersUpgrade = true
 
     @Environment(\.lvPalette) private var palette
     @State private var text = ""
@@ -278,7 +280,7 @@ struct QuickAssistantCard: View {
     /// for that. Settings, behind Add API key, has the same switch.
     @ViewBuilder
     private var recoveryButtons: some View {
-        let actions = model.recoveryActions
+        let actions = model.recoveryActions.filter { $0 != .upgrade || offersUpgrade }
         if actions.contains(.upgrade) || actions.contains(.addKey) {
             HStack(spacing: LVSpacing.md) {
                 if actions.contains(.upgrade) {

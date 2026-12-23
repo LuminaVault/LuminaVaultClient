@@ -59,7 +59,7 @@ nonisolated enum Config {
 
     /// HER-188 — App Review-required legal links surfaced from the
     /// Settings Subscription pane and (transitively) the paywall.
-    /// Defaults point at production luminavault.com but can be overridden
+    /// Defaults point at production luminavault.fyi but can be overridden
     /// per-environment via Info.plist keys `LV_TERMS_URL` / `LV_PRIVACY_URL`.
     static var termsOfServiceURL: URL {
         URL(string: infoString("LV_TERMS_URL") ?? "https://luminavault.fyi/terms")!

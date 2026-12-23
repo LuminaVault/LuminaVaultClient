@@ -53,12 +53,37 @@ nonisolated enum APIError: Error, LocalizedError {
                 return "This feature requires the \(tier.rawValue.capitalized) plan."
             }
             return "This feature requires an upgraded plan."
-        case .rateLimited:
-            return "You've hit today's limit. Try again later."
+        case .rateLimited(let retryAfter):
+            return Self.rateLimitMessage(retryAfter: retryAfter)
         case .tlsPinningFailed:
             return "Couldn't establish a secure connection to LuminaVault. "
                 + "Check for an app update, then try again."
         }
+    }
+
+    /// The error for a 429. The server's plain limiter says only "rate limit
+    /// exceeded" and puts the wait in `Retry-After`. A body with a code (an
+    /// exhausted allowance), or one without that header (`daily_limit_reached`),
+    /// says something of its own and keeps its shape for the caller to read.
+    static func tooManyRequests(data: Data, retryAfterHeader: String?) -> APIError {
+        let retryAfter = retryAfterHeader.flatMap(TimeInterval.init)
+        if let structured = StructuredAPIError.parse(from: data), !structured.code.isEmpty || retryAfter == nil {
+            return .httpError(statusCode: 429, data: data)
+        }
+        return .rateLimited(retryAfter: retryAfter)
+    }
+
+    /// Most limits last a minute, so a daily limit is named only when the wait
+    /// is longer than an hour. The same sentences as the web's `rateLimitMessage`.
+    static func rateLimitMessage(retryAfter: TimeInterval?) -> String {
+        if let retryAfter, retryAfter > 3600 {
+            return "You've hit today's limit. Try again later."
+        }
+        let wait = retryAfter.flatMap { $0 > 0 ? $0 : nil } ?? 60
+        if wait > 90 { return "Too many requests. Try again in \(Int((wait / 60).rounded(.up))) minutes." }
+        if wait >= 60 { return "Too many requests. Try again in a minute." }
+        let seconds = Int(wait.rounded(.up))
+        return "Too many requests. Try again in \(seconds) \(seconds == 1 ? "second" : "seconds")."
     }
 
     /// True when the error is a cooperative cancel (SwiftUI `.task` teardown,

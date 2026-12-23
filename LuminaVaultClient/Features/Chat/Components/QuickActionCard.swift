@@ -33,7 +33,6 @@ struct QuickActionCard: View {
             .lvGlassCard(cornerRadius: LVRadius.lg, intensity: LVGlow.card)
             .lvGlowStroke(cornerRadius: LVRadius.lg, intensity: LVGlow.subtle)
         }
-        .buttonStyle(.plain)
         .lvGlowPress()
     }
 }

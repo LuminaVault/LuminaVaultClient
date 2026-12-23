@@ -86,7 +86,7 @@ struct ResurfaceCard: View {
             onOpen(item)
         } label: {
             VStack(alignment: .leading, spacing: LVSpacing.xs) {
-                Text(item.snippet)
+                Text(item.snippet.plainMemorySnippet)
                     .lvFont(.callout)
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(3)
@@ -103,7 +103,7 @@ struct ResurfaceCard: View {
         .id(item.memoryId)
         .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(item.snippet). \(item.why)")
+        .accessibilityLabel("\(item.snippet.plainMemorySnippet). \(item.why)")
         .accessibilityHint("Opens the memory")
         .accessibilityAddTraits(.isButton)
     }

@@ -157,13 +157,8 @@ final class BaseHTTPClient: Sendable {
                 // and copy naming both ways out — and this branch used to
                 // discard the body unread, so the UI rendered the generic
                 // "You've hit today's limit. Try again later." and offered
-                // neither. A plain rate limit carries no envelope and still
-                // takes the old path.
-                if StructuredAPIError.parse(from: data) != nil {
-                    throw APIError.httpError(statusCode: 429, data: data)
-                }
-                let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
-                throw APIError.rateLimited(retryAfter: retryAfter)
+                // neither.
+                throw APIError.tooManyRequests(data: data, retryAfterHeader: http.value(forHTTPHeaderField: "Retry-After"))
             }
             guard (200..<300).contains(http.statusCode) else {
                 await report(.httpStatus(
@@ -410,17 +405,9 @@ final class BaseHTTPClient: Sendable {
                 throw APIError.paymentRequired(paywallID: hints?.paywallID, requiredTier: hints?.requiredTier)
             }
             // A rate limit says how long to wait, and a caller loading many
-            // files (a note's images) waits and tries again. The server's plain
-            // limit is `{"error":{"message":"rate limit exceeded"}}` with a
-            // `Retry-After` header; only a body with a code of its own (an
-            // exhausted allowance, say) keeps its shape for the caller to read.
+            // files (a note's images) waits and tries again.
             if http.statusCode == 429 {
-                let structured = StructuredAPIError.parse(from: data)
-                if structured?.code.isEmpty ?? true {
-                    let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
-                        ?? structured?.retryAfterSeconds.map(TimeInterval.init)
-                    throw APIError.rateLimited(retryAfter: retryAfter)
-                }
+                throw APIError.tooManyRequests(data: data, retryAfterHeader: http.value(forHTTPHeaderField: "Retry-After"))
             }
             guard (200..<300).contains(http.statusCode) else {
                 // A caller looking for a file in more than one place (a
@@ -494,11 +481,10 @@ final class BaseHTTPClient: Sendable {
                             // was the one guaranteed never to see it.
                             var trailing = Data()
                             for try await byte in bytes { trailing.append(byte) }
-                            if StructuredAPIError.parse(from: trailing) != nil {
-                                throw APIError.httpError(statusCode: 429, data: trailing)
-                            }
-                            let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
-                            throw APIError.rateLimited(retryAfter: retryAfter)
+                            throw APIError.tooManyRequests(
+                                data: trailing,
+                                retryAfterHeader: http.value(forHTTPHeaderField: "Retry-After")
+                            )
                         }
                         guard (200..<300).contains(http.statusCode) else {
                             var trailing = Data()

@@ -170,7 +170,6 @@ struct ComposerBar: View {
                 .frame(minWidth: LVSize.tapTarget, minHeight: LVSize.tapTarget)
                 .contentShape(.rect)
         }
-        .lvGlowPress()
         .disabled(voice.isRecording)
         .opacity(voice.isRecording ? 0.4 : 1)
         .accessibilityLabel("Add context")

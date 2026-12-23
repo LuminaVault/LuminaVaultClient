@@ -244,6 +244,7 @@ ZStack { ... }.lvBackground().lvParticleBackground(intensity: .hero)
 
 - Scale to 0.97 on press, glow flash via `glowPrimary @ 0.6`.
 - Spring animation. Use on any custom tappable surface (replaces default button press).
+- It is a `ButtonStyle`: put it on a `Button` or `NavigationLink` instead of `.buttonStyle(.plain)`. Never build press feedback from `DragGesture(minimumDistance: 0)`; that stops a list from scrolling when the drag starts on a row.
 
 ---
 

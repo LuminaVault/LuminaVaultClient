@@ -105,34 +105,35 @@ struct WorkflowListView: View {
     /// consumed the link itself would race with whichever host presented it.
     /// `MainTabView` owns the link and hands the run id down.
     private let initialRunID: UUID?
+    /// Whether a plan can be bought. Off, nothing here may mention upgrading.
+    private let sellsPlans: Bool
 
     init(
         client: any WorkflowsClientProtocol,
         memoryClient: any MemoryClientProtocol,
-        initialRunID: UUID? = nil
+        initialRunID: UUID? = nil,
+        sellsPlans: Bool = false
     ) {
         self.client = client
         self.memoryClient = memoryClient
         self.initialRunID = initialRunID
+        self.sellsPlans = sellsPlans
         _viewModel = State(initialValue: WorkflowListViewModel(client: client))
     }
 
     var body: some View {
         List {
             if let limits = viewModel.limits {
-                Section {
-                    StudioAllowanceCard(limits: limits)
+                if limits.canAuthor || sellsPlans {
+                    Section {
+                        StudioAllowanceCard(limits: limits)
+                    }
+                    .listRowBackground(Color.clear)
                 }
-                .listRowBackground(Color.clear)
 
                 if !limits.canAuthor {
                     Section {
-                        Label(
-                            limits.tier == .trial
-                                ? "Upgrade to Pro or Ultimate to build and run workflows."
-                                : "Your workflow history is read-only on this plan.",
-                            systemImage: "lock"
-                        )
+                        Label(Self.readOnlyNote(tier: limits.tier, sellsPlans: sellsPlans), systemImage: "lock")
                         .foregroundStyle(.secondary)
                     }
                 }
@@ -289,6 +290,13 @@ struct WorkflowListView: View {
                 }
             )
         }
+    }
+
+    static func readOnlyNote(tier: UserTier, sellsPlans: Bool) -> String {
+        guard sellsPlans else { return "This account can read workflows but not build or run them." }
+        return tier == .trial
+            ? "Upgrade to Pro or Ultimate to build and run workflows."
+            : "Your workflow history is read-only on this plan."
     }
 
     private func icon(_ status: WorkflowRunStatus) -> String {

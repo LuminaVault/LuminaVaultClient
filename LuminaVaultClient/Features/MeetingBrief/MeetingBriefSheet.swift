@@ -110,7 +110,10 @@ struct MeetingBriefSheet: View {
                         Button {
                             openMemory = MeetingBriefMemoryLink(id: memory.id)
                         } label: {
-                            MeetingBriefMemoryRow(snippet: memory.snippet, meta: vm.metaText(for: memory))
+                            MeetingBriefMemoryRow(
+                                snippet: memory.snippet.plainMemorySnippet,
+                                meta: vm.metaText(for: memory)
+                            )
                         }
                         .buttonStyle(.plain)
                     }

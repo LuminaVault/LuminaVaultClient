@@ -380,7 +380,11 @@ final class AppState {
                 // started sending it alongside the free tier, and without it
                 // the sheet cannot say which plan the user would be buying —
                 // which is the whole reason the field was added.
+                //
+                // With nothing on sale there is no sheet to show; the caller
+                // still gets the thrown error.
                 await MainActor.run {
+                    guard BillingService.sellsPlans(self?.billingService) else { return }
                     self?.pendingPaywallID = PaywallPresentation(
                         id: paywallID ?? "default",
                         requiredTier: requiredTier

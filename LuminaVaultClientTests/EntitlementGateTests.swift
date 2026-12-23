@@ -63,6 +63,18 @@ final class EntitlementGateTests: XCTestCase {
         XCTAssertFalse(vm.canUpgrade)
     }
 
+    /// 1.0 ships with no products, so nothing may lead to a paywall.
+    func testNothingIsOfferedWhileThePlansAreNotEnforced() async {
+        for tier in [UserTier.free, .trial, .pro, .lapsed] {
+            let svc = await makeBillingService(serverTier: tier, inTrial: false, days: nil, enforcement: false)
+            await svc.bootstrap(userID: UUID())
+            let vm = SubscriptionViewModel(billing: svc)
+            XCTAssertFalse(vm.sellsPlans)
+            XCTAssertFalse(vm.canUpgrade)
+        }
+        XCTAssertFalse(BillingService.sellsPlans(nil))
+    }
+
     func testTapUpgradePresentsDefaultPaywall() async {
         let svc = await makeBillingService(serverTier: .trial, inTrial: true, days: 14)
         await svc.bootstrap(userID: UUID())
@@ -110,7 +122,8 @@ final class EntitlementGateTests: XCTestCase {
     private func makeBillingService(
         serverTier: UserTier,
         inTrial: Bool,
-        days: Int?
+        days: Int?,
+        enforcement: Bool = true
     ) async -> BillingService {
         let client = MockBillingClient()
         client.fetchResult = .success(MeBillingResponse(
@@ -118,7 +131,7 @@ final class EntitlementGateTests: XCTestCase {
             tierOverride: nil,
             inTrial: inTrial,
             daysRemaining: days,
-            enforcementEnabled: true
+            enforcementEnabled: enforcement
         ))
         let proxy = MockPurchasesProxy()
         return BillingService(client: client, purchases: proxy)

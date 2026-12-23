@@ -53,6 +53,15 @@ final class SpacesViewModel {
         }
     }
 
+    /// Another vault was chosen: nothing of the old one may stay, its spaces
+    /// nor a filter that could hide every space of the new one.
+    func vaultChanged() async {
+        spaces = []
+        selectedCategory = allCategoriesSlug
+        searchQuery = ""
+        await load()
+    }
+
     func load() async {
         isLoading = true
         error = nil

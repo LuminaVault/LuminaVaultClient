@@ -26,7 +26,7 @@ final class ConnectionsHubViewModel {
             let summary = try await client.summary()
             connections = Self.visible(summary.connections)
             checkedAt = summary.checkedAt
-            events = try await client.events(limit: 20).events
+            events = try await Self.visible(client.events(limit: 20).events)
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
@@ -46,6 +46,17 @@ final class ConnectionsHubViewModel {
                 return !unset || ProviderID.offered.contains(provider)
             case .nous, .linkedAccount: return ShippedFeatures.subscriptionLinking || !unset
             case .calendar, .plugin, .server: return true
+            }
+        }
+    }
+
+    /// Leaves out events about the kinds of connection this app does not offer.
+    static func visible(_ events: [ConnectionDiagnosticEventDTO]) -> [ConnectionDiagnosticEventDTO] {
+        events.filter { event in
+            switch event.kind {
+            case .hermesServer: ShippedFeatures.bringYourOwnHermes
+            case .hermesGateway: ShippedFeatures.messagingGateways
+            case .llmProvider, .nous, .linkedAccount, .calendar, .plugin, .server: true
             }
         }
     }

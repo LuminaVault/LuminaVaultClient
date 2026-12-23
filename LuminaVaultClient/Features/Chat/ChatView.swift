@@ -522,7 +522,7 @@ struct ChatView: View {
                     onRetry: { viewModel.retryLast() },
                     onAddKey: { viewModel.openIntelligenceSettings() },
                     onSwitchToManaged: { viewModel.switchToManagedBrain() },
-                    onUpgrade: { presentUpgrade() }
+                    onUpgrade: BillingService.sellsPlans(appState.billingService) ? { presentUpgrade() } : nil
                 )
             }
         }

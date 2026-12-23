@@ -70,7 +70,6 @@ struct LVSettingsRow<Trailing: View, Destination: View>: View {
             .padding(.horizontal, LVSpacing.base)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .lvGlowPress()
     }
 }
@@ -122,7 +121,6 @@ struct LVSettingsButtonRow: View {
             .padding(.horizontal, LVSpacing.base)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .lvGlowPress()
     }
 }

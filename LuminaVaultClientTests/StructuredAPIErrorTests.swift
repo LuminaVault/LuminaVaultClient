@@ -11,6 +11,42 @@ import XCTest
 final class StructuredAPIErrorTests: XCTestCase {
     private func data(_ json: String) -> Data { Data(json.utf8) }
 
+    func testRateLimitNamesTheRealWait() {
+        let cases: [(TimeInterval?, String)] = [
+            (nil, "Too many requests. Try again in a minute."),
+            (0, "Too many requests. Try again in a minute."),
+            (1, "Too many requests. Try again in 1 second."),
+            (42, "Too many requests. Try again in 42 seconds."),
+            (60, "Too many requests. Try again in a minute."),
+            (600, "Too many requests. Try again in 10 minutes."),
+            (7200, "You've hit today's limit. Try again later."),
+        ]
+        for (wait, text) in cases {
+            XCTAssertEqual(APIError.rateLimited(retryAfter: wait).userFacingMessage, text)
+        }
+    }
+
+    /// The body the server's limiter sends. Its message is not for people.
+    func testThePlainLimitBecomesAWait() {
+        let error = APIError.tooManyRequests(
+            data: data(#"{"error":{"message":"rate limit exceeded"}}"#), retryAfterHeader: "42"
+        )
+        XCTAssertEqual(error.userFacingMessage, "Too many requests. Try again in 42 seconds.")
+    }
+
+    func testA429WithItsOwnMeaningKeepsItsBody() {
+        let cap = #"{"error":{"code":"usage_cap_exceeded","message":"Today's limit is used up.","cta":["add_key"]}}"#
+        let capped = APIError.tooManyRequests(data: data(cap), retryAfterHeader: "9000")
+        XCTAssertEqual(capped.userFacingMessage, "Today's limit is used up.")
+        XCTAssertEqual(capped.chatRecoveryActions, [.addKey])
+        XCTAssertEqual(BrainLoadErrors.friendly(capped), "Today's limit is used up.")
+
+        let daily = data(#"{"error":{"message":"daily_limit_reached"}}"#)
+        XCTAssertEqual(
+            APIError.tooManyRequests(data: daily, retryAfterHeader: nil).structuredError?.message, "daily_limit_reached"
+        )
+    }
+
     func testParsesFullEnvelope() {
         let parsed = StructuredAPIError.parse(
             from: data(#"{"error":{"code":"byok_keys_required","message":"Add an LLM API key.","cta":["add_key"]}}"#)
