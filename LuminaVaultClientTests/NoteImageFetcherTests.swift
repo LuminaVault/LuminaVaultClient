@@ -237,6 +237,34 @@ final class NoteImageFetcherTests: XCTestCase {
         XCTAssertEqual(sources.sleeps, [20])
     }
 
+    func testAPlain429WithTheServersEnvelopeIsWaitedFor() async throws {
+        let sources = StubSources()
+        sources.files["trips/japan/a.png"] = bytes
+        let body = Data(#"{"error":{"message":"rate limit exceeded"}}"#.utf8)
+        sources.failures["trips/japan/a.png"] = [APIError.httpError(statusCode: 429, data: body)]
+        let data = try await sources.fetcher().vaultImage(link("a.png"), note: note)
+        XCTAssertEqual(data, bytes)
+        XCTAssertEqual(sources.sleeps, [20])
+    }
+
+    /// A 429 that names a code is an allowance used up. Waiting a minute for
+    /// it only keeps the reader looking at a spinner.
+    func testAUsedUpAllowanceIsNotWaitedFor() async {
+        let sources = StubSources()
+        sources.files["trips/japan/a.png"] = bytes
+        let body = Data(#"{"error":{"code":"quota_exceeded","message":"Out of storage","retry_after_seconds":3600}}"#
+            .utf8)
+        sources.failures["trips/japan/a.png"] = [APIError.httpError(statusCode: 429, data: body)]
+        do {
+            _ = try await sources.fetcher().vaultImage(link("a.png"), note: note)
+            XCTFail("expected the error")
+        } catch {
+            guard case APIError.httpError(statusCode: 429, data: _) = error else { return XCTFail("\(error)") }
+        }
+        XCTAssertEqual(sources.sleeps, [])
+        XCTAssertEqual(sources.reads, ["trips/japan/a.png"])
+    }
+
     func testGivesUpAfterThreeWaits() async {
         let sources = StubSources()
         sources.failures["trips/japan/a.png"] = Array(repeating: APIError.rateLimited(retryAfter: 1), count: 10)
@@ -373,5 +401,139 @@ final class NoteImageFetcherTests: XCTestCase {
         gate.setAlways(true)
         gate.setAlways(false)
         XCTAssertEqual(gate.revision, start + 3)
+    }
+
+    /// "Always show" is one setting: turned off in a note opened on top, it
+    /// is off in the note underneath, without that one being opened again.
+    func testAlwaysShowTurnedOffInOneReaderHoldsTheOthers() {
+        let preference = RemoteImagePreference(defaults: defaults())
+        let under = RemoteImageGate(preference: preference)
+        let onTop = RemoteImageGate(preference: preference)
+        let address = "https://a.example/1.png"
+
+        onTop.setAlways(true)
+        XCTAssertTrue(under.allows(address))
+
+        let before = under.revision
+        onTop.setAlways(false)
+        XCTAssertFalse(under.always)
+        XCTAssertFalse(under.allows(address))
+        XCTAssertNotEqual(under.revision, before)
+    }
+
+    func testShowImagesStaysWithItsOwnReader() {
+        let preference = RemoteImagePreference(defaults: defaults())
+        let one = RemoteImageGate(preference: preference)
+        let other = RemoteImageGate(preference: preference)
+        one.show(["https://a.example/1.png"])
+        XCTAssertTrue(one.allows("https://a.example/1.png"))
+        XCTAssertFalse(other.allows("https://a.example/1.png"))
+    }
+}
+
+// MARK: - The other site
+
+/// Answers as the address asks: `type` is the Content-Type, `size` the bytes
+/// sent, `length` the Content-Length (left out when absent), `status` the code.
+private final class StubSite: URLProtocol {
+    override static func canInit(with _: URLRequest) -> Bool {
+        true
+    }
+
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        guard let url = request.url, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        func value(_ name: String) -> String? {
+            parts.queryItems?.first { $0.name == name }?.value
+        }
+        var headers: [String: String] = [:]
+        headers["Content-Type"] = value("type")
+        headers["Content-Length"] = value("length")
+        let status = value("status").flatMap { Int($0) } ?? 200
+        guard let response = HTTPURLResponse(
+            url: url,
+            statusCode: status,
+            httpVersion: "HTTP/1.1",
+            headerFields: headers,
+        )
+        else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        var left = value("size").flatMap { Int($0) } ?? 0
+        while left > 0 {
+            let chunk = min(left, 1024)
+            client?.urlProtocol(self, didLoad: Data(repeating: 7, count: chunk))
+            left -= chunk
+        }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+final class RemoteImageFetchTests: XCTestCase {
+    private func session() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubSite.self]
+        return URLSession(configuration: configuration)
+    }
+
+    private func fetch(_ query: String, maxBytes: Int = 4096) async throws -> Data {
+        let url = try XCTUnwrap(URL(string: "https://site.example/picture?" + query))
+        return try await RemoteImageFetch.data(from: url, session: session(), maxBytes: maxBytes)
+    }
+
+    private func assertRefused(_ query: String, file: StaticString = #filePath, line: UInt = #line) async {
+        do {
+            _ = try await fetch(query)
+            XCTFail("expected a refusal", file: file, line: line)
+        } catch {
+            XCTAssertEqual(error as? NoteImageError, .badResponse, file: file, line: line)
+        }
+    }
+
+    func testAnImageWithinTheLimitIsReturnedWhole() async throws {
+        let data = try await fetch("type=image/png&size=3000&length=3000")
+        XCTAssertEqual(data.count, 3000)
+        let unsized = try await fetch("type=image/jpeg&size=4096")
+        XCTAssertEqual(unsized.count, 4096)
+    }
+
+    func testAResponseThatIsNotAnImageIsRefused() async {
+        await assertRefused("type=text/html&size=100&length=100")
+        await assertRefused("type=application/json&size=10")
+        await assertRefused("size=100")
+    }
+
+    func testAnImageThatSaysItIsTooLargeIsRefused() async {
+        await assertRefused("type=image/png&size=10&length=5000")
+    }
+
+    func testAnImageThatGrowsPastTheLimitIsRefused() async {
+        // No length given, so only the count as it arrives can tell.
+        await assertRefused("type=image/png&size=5000")
+    }
+
+    func testAnErrorStatusIsRefused() async {
+        await assertRefused("type=image/png&size=10&length=10&status=404")
+    }
+
+    func testOnlyHTTPSIsAskedFor() async throws {
+        let url = try XCTUnwrap(URL(string: "http://site.example/picture?type=image/png&size=10"))
+        do {
+            _ = try await RemoteImageFetch.data(from: url, session: session(), maxBytes: 4096)
+            XCTFail("expected a refusal")
+        } catch {
+            XCTAssertEqual(error as? NoteImageError, .badResponse)
+        }
+    }
+
+    func testContentTypesThatAreImages() {
+        XCTAssertTrue(RemoteImageFetch.isImage("image/png"))
+        XCTAssertTrue(RemoteImageFetch.isImage(" Image/JPEG; q=1"))
+        XCTAssertFalse(RemoteImageFetch.isImage("text/html; charset=utf-8"))
+        XCTAssertFalse(RemoteImageFetch.isImage(nil))
     }
 }

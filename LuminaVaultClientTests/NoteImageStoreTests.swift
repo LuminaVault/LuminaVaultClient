@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import LuminaVaultShared
 import UIKit
 import XCTest
@@ -14,6 +15,8 @@ final class NoteImageStoreTests: XCTestCase {
     private var remoteRequests: [URL] = []
     private var remoteData = Data()
     private var decodes = 0
+    private var active = 0
+    private var mostActive = 0
     private let note = NotePlace(path: "trips/day1.md", spaceID: nil)
 
     private func gate() -> RemoteImageGate {
@@ -249,6 +252,95 @@ final class NoteImageStoreTests: XCTestCase {
             _ = try await store.inlineImage(url: url, label: "x")
         }
         XCTAssertEqual(remoteRequests, [])
+    }
+
+    // MARK: - Many images, and images that lie about their size
+
+    func testOnlyAFewImagesLoadAtOnce() async throws {
+        let picture = png(width: 8, height: 8)
+        let fetcher = NoteImageFetcher(
+            read: { _ in
+                self.active += 1
+                self.mostActive = max(self.mostActive, self.active)
+                for _ in 0 ..< 20 {
+                    await Task.yield()
+                }
+                self.active -= 1
+                return picture
+            },
+            list: { _ in [] },
+        )
+        let store = NoteImageStore(note: note, gate: gate(), fetcher: fetcher, loadsAtOnce: 2)
+        let loads = (0 ..< 12).map { number in
+            Task { @MainActor in try await store.result(for: self.link("p\(number).png")) }
+        }
+        for load in loads {
+            guard case .image = try await load.value else { return XCTFail("expected a picture") }
+        }
+        XCTAssertEqual(mostActive, 2)
+        XCTAssertEqual(active, 0)
+    }
+
+    func testACancelledLoadGivesItsTurnToTheNext() async throws {
+        files["trips/b.png"] = png(width: 8, height: 8)
+        let store = store(gate: gate(), sleep: { _ in try await Task.sleep(for: .seconds(60)) })
+        // One turn at a time would be the hardest case; the store's own
+        // limit is used, filled with loads that wait on a busy server.
+        failures["trips/a.png"] = Array(repeating: APIError.rateLimited(retryAfter: 60), count: 50)
+        let stuck = (0 ..< NoteImageStore.loadsAtOnce).map { _ in
+            Task { @MainActor in try await store.result(for: self.link("a.png")) }
+        }
+        for _ in 0 ..< 50 {
+            await Task.yield()
+        }
+        let waiting = Task { @MainActor in try await store.result(for: self.link("b.png")) }
+        for _ in 0 ..< 50 {
+            await Task.yield()
+        }
+        XCTAssertFalse(reads.contains("trips/b.png"))
+        for task in stuck {
+            task.cancel()
+        }
+        guard case .image = try await waiting.value else { return XCTFail("expected a picture") }
+    }
+
+    func testSizesNoPictureHasAreRefused() {
+        XCTAssertTrue(NoteImageDecoder.isDecodable(width: 8064, height: 6048))
+        XCTAssertTrue(NoteImageDecoder.isDecodable(width: 16320, height: 12240))
+        XCTAssertFalse(NoteImageDecoder.isDecodable(width: 30000, height: 30000))
+        XCTAssertFalse(NoteImageDecoder.isDecodable(width: 70000, height: 10))
+        XCTAssertFalse(NoteImageDecoder.isDecodable(width: 0, height: 10))
+        XCTAssertFalse(NoteImageDecoder.isDecodable(width: 10, height: -1))
+    }
+
+    func testSizeIsReadFromTheFileWithoutDecodingIt() throws {
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(png(width: 30, height: 20) as CFData, nil))
+        let size = try XCTUnwrap(NoteImageDecoder.pixelSize(of: source))
+        XCTAssertEqual(size.width, 30)
+        XCTAssertEqual(size.height, 20)
+    }
+
+    func testAFileThatClaimsAnAbsurdSizeIsNotDecoded() async throws {
+        // A real 4 by 4 picture whose header says 60,000 by 60,000.
+        var forged = png(width: 4, height: 4)
+        let side = withUnsafeBytes(of: UInt32(60000).bigEndian) { Array($0) }
+        forged.replaceSubrange(16 ..< 20, with: side)
+        forged.replaceSubrange(20 ..< 24, with: side)
+        XCTAssertNil(NoteImageDecoder.downsample(forged, maxPixel: 100))
+
+        files["trips/bomb.png"] = forged
+        let result = try await store(gate: gate()).result(for: link("bomb.png"))
+        guard case let .problem(message) = result else { return XCTFail("expected a problem") }
+        XCTAssertEqual(message, "This device cannot show bomb.png")
+    }
+
+    func testTheRewriteIsKeptForTheSameText() {
+        let store = store(gate: gate())
+        let text = "![a](https://example.com/a.png)"
+        XCTAssertEqual(store.rendered(text), NoteImageMarkdown.render(text))
+        XCTAssertEqual(store.rendered(text), NoteImageMarkdown.render(text))
+        XCTAssertEqual(store.rendered("plain").remoteAddresses, [])
+        XCTAssertEqual(store.rendered(text).remoteAddresses, ["https://example.com/a.png"])
     }
 }
 

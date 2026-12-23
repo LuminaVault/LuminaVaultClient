@@ -22,9 +22,22 @@ nonisolated enum NoteImageMarkdown {
     }
 
     static func render(_ source: String) -> Rendered {
+        measured(source).rendered
+    }
+
+    /// `render`, with the number of characters that were read ahead for
+    /// nothing. The tests hold that number to the length of the note.
+    static func measured(_ source: String) -> (rendered: Rendered, wasted: Int) {
         var scanner = Scanner(chars: Array(source))
         scanner.run()
-        return Rendered(markdown: scanner.out, remoteAddresses: scanner.remote)
+        return (Rendered(markdown: scanner.out, remoteAddresses: scanner.remote), scanner.wasted)
+    }
+
+    /// How far the rewrite may read ahead for nothing, in all, for a note of
+    /// `count` characters. Text made of openings that never close ("![a](" a
+    /// thousand times) would otherwise be read again from every opening.
+    static func budget(for count: Int) -> Int {
+        64 * count + 65536
     }
 
     private struct Scanner {
@@ -32,13 +45,30 @@ nonisolated enum NoteImageMarkdown {
         var out = ""
         var remote: [String] = []
         var index = 0
+        /// Characters read ahead by attempts that rewrote nothing.
+        var wasted = 0
+        /// How far the last attempt read.
+        private var cursor = 0
+        /// No "]" lies between here and the position before it: an image
+        /// that opens in that stretch has no end, and is not looked for.
+        private var noBracketBefore = 0
+        /// Where the text of the list item being read starts, in columns.
+        private var listContent: Int?
 
         mutating func run() {
+            let budget = NoteImageMarkdown.budget(for: chars.count)
             while index < chars.count {
+                if wasted > budget {
+                    // Past any real note. The rest is left as written: what
+                    // may load is decided where an image is drawn, not here.
+                    copy(to: chars.count)
+                    break
+                }
                 let atLineStart = index == 0 || chars[index - 1].isNewline
                 if atLineStart, copyFencedBlock() {
                     continue
                 }
+                cursor = index
                 switch chars[index] {
                 case "\\":
                     copy(to: min(index + 2, chars.count))
@@ -46,10 +76,12 @@ nonisolated enum NoteImageMarkdown {
                     copyCodeSpan()
                 case "!":
                     if !rewriteEmbed(), !rewriteImage() {
+                        wasted += cursor - index
                         copy(to: index + 1)
                     }
                 case "<":
                     if !rewriteTag() {
+                        wasted += cursor - index
                         copy(to: index + 1)
                     }
                 default:
@@ -65,16 +97,62 @@ nonisolated enum NoteImageMarkdown {
 
         // MARK: Code
 
-        /// The fence that opens on the line at `start`, if one does. A fence
-        /// may sit inside a list item or a quote, so the indent and any ">"
-        /// are stepped over.
-        private func fence(at start: Int) -> (mark: Character, length: Int, end: Int)? {
+        /// How a line begins: its quote marks, its indent, a list marker.
+        private struct LineStart {
+            /// The ">" marks.
+            var quotes = 0
+            /// Columns of white space after the last ">".
+            var indent = 0
+            /// The first character that is none of those.
+            var content = 0
+            /// The width of a list marker at `content`, with its space.
+            var marker: Int?
+            var isBlank = false
+        }
+
+        private func lineStart(at start: Int) -> LineStart {
+            var line = LineStart()
             var at = start
-            while at < chars.count, chars[at] == " " || chars[at] == "\t" || chars[at] == ">" {
+            while let next = char(at) {
+                if next == " " {
+                    line.indent += 1
+                } else if next == "\t" {
+                    line.indent += 4
+                } else if next == ">", line.indent < 4 {
+                    line.quotes += 1
+                    line.indent = 0
+                    if char(at + 1) == " " {
+                        at += 1
+                    }
+                } else {
+                    break
+                }
                 at += 1
             }
-            guard at < chars.count, chars[at] == "`" || chars[at] == "~" else { return nil }
-            let mark = chars[at]
+            line.content = at
+            guard let first = char(at), !first.isNewline else {
+                line.isBlank = true
+                return line
+            }
+            var end = at
+            if "-*+".contains(first) {
+                end += 1
+            } else {
+                while let digit = char(end), digit.isASCII, digit.isNumber, end - at < 9 {
+                    end += 1
+                }
+                guard end > at, let stop = char(end), stop == "." || stop == ")" else { return line }
+                end += 1
+            }
+            if let space = char(end), space == " " || space == "\t" {
+                line.marker = end - at + 1
+            }
+            return line
+        }
+
+        /// The run of three or more "`" or "~" at `at`.
+        private func fenceRun(at: Int) -> (mark: Character, length: Int, end: Int)? {
+            guard let mark = char(at), mark == "`" || mark == "~" else { return nil }
             var end = at
             while end < chars.count, chars[end] == mark {
                 end += 1
@@ -90,10 +168,27 @@ nonisolated enum NoteImageMarkdown {
             return min(at + 1, chars.count)
         }
 
-        /// Copies a fenced code block as it is, to its closing fence or the
-        /// end of the note.
+        /// Copies a fenced code block as it is. It ends at its closing fence,
+        /// or where the quote or the list item it sits in ends, or with the
+        /// note. A fence four or more columns in is not one, unless a list
+        /// item put it there.
         private mutating func copyFencedBlock() -> Bool {
-            guard let opening = fence(at: index) else { return false }
+            let line = lineStart(at: index)
+            var fenceAt = line.content
+            var indent = line.indent
+            if let marker = line.marker {
+                // "- ```": the fence is the first thing in the item.
+                listContent = line.indent + marker
+                indent = line.indent + marker
+                fenceAt = line.content + marker
+                while let next = char(fenceAt), next == " " || next == "\t" {
+                    fenceAt += 1
+                }
+            } else if !line.isBlank, let content = listContent, line.indent < content {
+                listContent = nil
+            }
+            let item = listContent
+            guard indent - (item ?? 0) < 4, let opening = fenceRun(at: fenceAt) else { return false }
             let firstLineEnd = lineEnd(from: opening.end)
             // "```x```" on one line is a code span, not a fence.
             if opening.mark == "`", chars[opening.end ..< firstLineEnd].contains("`") {
@@ -101,9 +196,16 @@ nonisolated enum NoteImageMarkdown {
             }
             var at = firstLineEnd
             while at < chars.count {
+                let inner = lineStart(at: at)
+                if inner.quotes < line.quotes {
+                    break
+                }
+                if let item, item > 0, !inner.isBlank, inner.indent < item {
+                    break
+                }
                 let next = lineEnd(from: at)
-                if let closing = fence(at: at), closing.mark == opening.mark, closing.length >= opening.length,
-                   chars[closing.end ..< next].allSatisfy(\.isWhitespace)
+                if let closing = fenceRun(at: inner.content), closing.mark == opening.mark,
+                   closing.length >= opening.length, chars[closing.end ..< next].allSatisfy(\.isWhitespace)
                 {
                     at = next
                     break
@@ -140,6 +242,7 @@ nonisolated enum NoteImageMarkdown {
                     at += 1
                 }
             }
+            wasted += at - index
             copy(to: runEnd)
         }
 
@@ -161,6 +264,7 @@ nonisolated enum NoteImageMarkdown {
         private mutating func rewriteEmbed() -> Bool {
             guard char(index + 1) == "[", char(index + 2) == "[" else { return false }
             var at = index + 3
+            defer { cursor = max(cursor, at) }
             var target = ""
             while let next = char(at), !"]|#".contains(next), !next.isNewline {
                 target.append(next)
@@ -189,21 +293,25 @@ nonisolated enum NoteImageMarkdown {
 
         /// `![alt](path)`, `![alt](<path with spaces> "title")`.
         private mutating func rewriteImage() -> Bool {
-            guard char(index + 1) == "[" else { return false }
+            guard char(index + 1) == "[", index >= noBracketBefore else { return false }
             // The text, to its closing bracket.
             var at = index + 2
+            defer { cursor = max(cursor, at) }
             var depth = 0
             var alt = ""
+            var sawBracket = false
             while let next = char(at) {
                 if next == "\\", let escaped = char(at + 1), !escaped.isNewline {
+                    sawBracket = sawBracket || escaped == "]"
                     alt.append(escaped)
                     at += 2
                     continue
                 }
                 if next.isNewline, isBlankLine(after: at) {
-                    return false
+                    break
                 }
                 if next == "]" {
+                    sawBracket = true
                     if depth == 0 {
                         break
                     }
@@ -214,7 +322,13 @@ nonisolated enum NoteImageMarkdown {
                 alt.append(next)
                 at += 1
             }
-            guard char(at) == "]", char(at + 1) == "(" else { return false }
+            guard char(at) == "]" else {
+                if !sawBracket {
+                    noBracketBefore = at
+                }
+                return false
+            }
+            guard char(at + 1) == "(" else { return false }
             at += 2
             skipWhitespace(&at)
 
@@ -281,6 +395,7 @@ nonisolated enum NoteImageMarkdown {
                   after.isWhitespace || after == "/" || after == ">"
             else { return false }
             var at = index + 4
+            defer { cursor = max(cursor, at) }
             while let next = char(at), next != ">" {
                 if next == "<" || (next.isNewline && isBlankLine(after: at)) {
                     return false

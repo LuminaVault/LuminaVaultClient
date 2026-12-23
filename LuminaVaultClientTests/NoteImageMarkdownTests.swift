@@ -282,4 +282,99 @@ final class NoteImageMarkdownTests: XCTestCase {
         )
         XCTAssertEqual(NoteImageLink.classify(src: "https://example.com/a.png", alt: "A chart").heldMessage, "A chart")
     }
+
+    // MARK: - Where a code block ends
+
+    func testAnUnclosedFenceInAQuoteEndsWithTheQuote() {
+        let source = "> ```\n> ![a](a.png)\n\nAfter ![b](https://example.com/b.png)"
+        let rendered = NoteImageMarkdown.render(source)
+        XCTAssertTrue(rendered.markdown.hasPrefix("> ```\n> ![a](a.png)\n"))
+        XCTAssertEqual(rendered.remoteAddresses, ["https://example.com/b.png"])
+    }
+
+    func testAnUnclosedFenceInAListItemEndsWithTheItem() {
+        let source = "- item\n\n  ```\n  ![a](a.png)\n\nAfter ![b](https://example.com/b.png)"
+        let rendered = NoteImageMarkdown.render(source)
+        XCTAssertTrue(rendered.markdown.hasPrefix("- item\n\n  ```\n  ![a](a.png)\n"))
+        XCTAssertEqual(rendered.remoteAddresses, ["https://example.com/b.png"])
+    }
+
+    func testAFenceRightAfterAListMarkerEndsWithTheItem() {
+        let source = "1. ```\n   ![a](a.png)\nAfter ![b](https://example.com/b.png)"
+        let rendered = NoteImageMarkdown.render(source)
+        XCTAssertTrue(rendered.markdown.hasPrefix("1. ```\n   ![a](a.png)\n"))
+        XCTAssertEqual(rendered.remoteAddresses, ["https://example.com/b.png"])
+    }
+
+    func testBackticksFourSpacesInAreNotAFence() {
+        // An indented line, not a fence: the note below it is still read.
+        let source = "Text\n\n    ```\n\nAfter ![b](https://example.com/b.png)"
+        XCTAssertEqual(NoteImageMarkdown.render(source).remoteAddresses, ["https://example.com/b.png"])
+    }
+
+    func testAnUnclosedFenceOutsideAnythingStillRunsToTheEnd() {
+        let source = "```\ncode\n\n![b](https://example.com/b.png)"
+        let rendered = NoteImageMarkdown.render(source)
+        XCTAssertEqual(rendered.markdown, source)
+        XCTAssertEqual(rendered.remoteAddresses, [])
+    }
+
+    func testAClosedFenceInAQuoteOrAListIsStillOneBlock() {
+        let sources = [
+            "> ```\n> ![a](a.png)\n> ```\n> ![b](b.png)",
+            "- item\n  ```\n  ![a](a.png)\n  ```\n  ![b](b.png)",
+        ]
+        for source in sources {
+            XCTAssertEqual(links(in: source).map(\.source), [vault("b.png")], source)
+        }
+    }
+
+    // MARK: - Long notes
+
+    /// Reading ahead for nothing is what made this slow, so that is what is
+    /// counted: no clock, and the same answer on any machine.
+    func testImagesThatNeverCloseAreReadOnce() {
+        for lines in [2000, 20000] {
+            let source = String(repeating: "![abc\n", count: lines)
+            let measured = NoteImageMarkdown.measured(source)
+            XCTAssertEqual(measured.rendered.markdown, source)
+            XCTAssertLessThanOrEqual(measured.wasted, 2 * source.count, "\(lines) lines")
+        }
+    }
+
+    func testImagesAfterOpeningsThatNeverCloseAreStillRead() {
+        let source = String(repeating: "![abc\n", count: 3000) + "\n![b](https://example.com/b.png)"
+        XCTAssertEqual(NoteImageMarkdown.render(source).remoteAddresses, ["https://example.com/b.png"])
+        // A "]" further down the paragraph closes the last opening, and only that one.
+        let closed = String(repeating: "![abc\n", count: 50) + "](a.png)"
+        XCTAssertEqual(links(in: closed).count, 1)
+    }
+
+    func testReadingAheadStopsAtItsBudget() {
+        let shapes = [
+            "![a](",
+            "![[",
+            "![a ![",
+            "<img ",
+            "`` ` ",
+            "![a](<",
+            "![a](x \"",
+        ]
+        for shape in shapes {
+            let source = String(repeating: shape, count: 20000)
+            let measured = NoteImageMarkdown.measured(source)
+            XCTAssertEqual(measured.rendered.markdown, source, shape)
+            XCTAssertEqual(measured.rendered.remoteAddresses, [], shape)
+            // One more look, at most the whole note, after the budget is spent.
+            XCTAssertLessThanOrEqual(
+                measured.wasted, NoteImageMarkdown.budget(for: source.count) + source.count, shape,
+            )
+        }
+    }
+
+    func testAnOrdinaryLongNoteIsReadInFull() {
+        let paragraph = "Some text with `code`, a lone ` tick, an ![a](a.png) and <b>bold</b>.\n\n"
+        let source = String(repeating: paragraph, count: 2000)
+        XCTAssertEqual(links(in: source).count, 2000)
+    }
 }

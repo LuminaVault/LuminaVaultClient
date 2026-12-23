@@ -23,17 +23,24 @@ final class NoteImageStore {
     private let fetcher: NoteImageFetcher
     private let decode: Decode
     private let cache = NSCache<NSString, UIImage>()
+    private let limiter: NoteImageLimiter
+    private var lastRendered: (source: String, rendered: NoteImageMarkdown.Rendered)?
+
+    /// How many images are fetched and decoded at one time.
+    static let loadsAtOnce = 4
 
     init(
         note: NotePlace,
         gate: RemoteImageGate,
         fetcher: NoteImageFetcher,
+        loadsAtOnce: Int = NoteImageStore.loadsAtOnce,
         decode: @escaping Decode = { await NoteImageDecoder.downsampled($0, maxPixel: $1) },
     ) {
         self.note = note
         self.gate = gate
         self.fetcher = fetcher
         self.decode = decode
+        limiter = NoteImageLimiter(limit: loadsAtOnce)
         // Decoded pixels; the pictures on screen are held by their views.
         cache.totalCostLimit = 64 * 1024 * 1024
     }
@@ -54,6 +61,18 @@ final class NoteImageStore {
                 },
             ),
         )
+    }
+
+    /// The note's markdown with its images rewritten. Kept for the text it
+    /// was made from: the reader's body runs far more often than the note
+    /// changes, and the rewrite reads the whole note.
+    func rendered(_ markdown: String) -> NoteImageMarkdown.Rendered {
+        if let lastRendered, lastRendered.source == markdown {
+            return lastRendered.rendered
+        }
+        let rendered = NoteImageMarkdown.render(markdown)
+        lastRendered = (markdown, rendered)
+        return rendered
     }
 
     /// The picture for `link`, no larger than `maxPixel` on its long side, or
@@ -78,6 +97,19 @@ final class NoteImageStore {
             return .image(cached)
         }
 
+        // A few at a time, the fetch and the decode as one turn: an image
+        // that waits holds no bytes, and a cancelled one gives its turn back.
+        return try await limiter.run {
+            // It may have been loaded while this one waited.
+            if let cached = cache.object(forKey: key) {
+                return .image(cached)
+            }
+            return try await load(link, maxPixel: maxPixel, key: key)
+        }
+    }
+
+    private func load(_ link: NoteImageLink, maxPixel: Int, key: NSString) async throws -> NoteImageResult {
+        let name = link.name
         let data: Data
         do {
             switch link.source {
@@ -142,9 +174,12 @@ final class NoteImageStore {
     }
 
     private static func picture(of message: String) -> Image {
+        // The renderer knows nothing of the reader's text size either.
+        let size = DynamicTypeSize(UIApplication.shared.preferredContentSizeCategory) ?? .large
         let text = Text(message)
             .font(.caption)
             .padding(.horizontal, 4)
+            .dynamicTypeSize(size)
         let renderer = ImageRenderer(content: text)
         renderer.scale = UITraitCollection.current.displayScale
         guard let image = renderer.uiImage else { return Image(systemName: "photo") }
@@ -168,9 +203,32 @@ nonisolated enum NoteImageDecoder {
     /// The long side of an image that stands by itself, in pixels.
     static let blockPixels = 1600
 
+    /// The most pixels a picture may say it has. Past any camera, and a
+    /// small file can claim far more: decoding one, even to make it small,
+    /// can take memory by the gigabyte.
+    static let maxSourcePixels = 250_000_000
+    static let maxSourceSide = 65535
+
+    static func isDecodable(width: Int, height: Int) -> Bool {
+        width > 0 && height > 0 && width <= maxSourceSide && height <= maxSourceSide
+            && width * height <= maxSourcePixels
+    }
+
+    /// The size the file says it has, read from its header, with no pixel decoded.
+    static func pixelSize(of source: CGImageSource) -> (width: Int, height: Int)? {
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        return (width, height)
+    }
+
     static func downsample(_ data: Data, maxPixel: Int) -> UIImage? {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else { return nil }
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions),
+              let size = pixelSize(of: source), isDecodable(width: size.width, height: size.height)
+        else { return nil }
         let options = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

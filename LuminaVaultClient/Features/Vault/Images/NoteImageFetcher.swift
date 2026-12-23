@@ -109,13 +109,22 @@ final class NoteImageFetcher {
         var retryAfter: TimeInterval?
     }
 
-    /// Non-nil for "too many requests". The byte routes used to report a 429
-    /// as a plain HTTP error, so that shape counts too.
+    /// Non-nil for "too many requests" that waiting can cure. The byte routes
+    /// used to report a 429 as a plain HTTP error, so that shape counts too,
+    /// unless it names a code: that is an allowance used up, which no wait of
+    /// a minute brings back.
     private static func rateLimit(_ error: any Error) -> RateLimit? {
         switch error {
-        case let APIError.rateLimited(retryAfter): RateLimit(retryAfter: retryAfter)
-        case APIError.httpError(statusCode: 429, data: _): RateLimit(retryAfter: nil)
-        default: nil
+        case let APIError.rateLimited(retryAfter):
+            return RateLimit(retryAfter: retryAfter)
+        case let APIError.httpError(statusCode: 429, data: data):
+            let structured = StructuredAPIError.parse(from: data)
+            if let structured, !structured.code.isEmpty {
+                return nil
+            }
+            return RateLimit(retryAfter: structured?.retryAfterSeconds.map(TimeInterval.init))
+        default:
+            return nil
         }
     }
 }
@@ -137,11 +146,39 @@ nonisolated enum RemoteImageFetch {
     }()
 
     static func data(from url: URL) async throws -> Data {
+        try await data(from: url, session: session, maxBytes: maxBytes)
+    }
+
+    /// The picture at `url`, given up as soon as it is known not to be one
+    /// this app will show: not an image by its own word, or larger than
+    /// `maxBytes`, by its own word or by count as it arrives. Nothing past
+    /// the limit is received.
+    static func data(from url: URL, session: URLSession, maxBytes: Int) async throws -> Data {
         guard url.scheme == "https" else { throw NoteImageError.badResponse }
-        let (data, response) = try await session.data(from: url)
+        let (bytes, response) = try await session.bytes(from: url)
         guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode),
-              data.count <= maxBytes
-        else { throw NoteImageError.badResponse }
+              isImage(http.value(forHTTPHeaderField: "Content-Type")),
+              http.expectedContentLength <= Int64(maxBytes)
+        else {
+            bytes.task.cancel()
+            throw NoteImageError.badResponse
+        }
+        var data = Data()
+        if http.expectedContentLength > 0 {
+            data.reserveCapacity(Int(http.expectedContentLength))
+        }
+        for try await byte in bytes {
+            guard data.count < maxBytes else {
+                bytes.task.cancel()
+                throw NoteImageError.badResponse
+            }
+            data.append(byte)
+        }
         return data
+    }
+
+    static func isImage(_ contentType: String?) -> Bool {
+        guard let contentType else { return false }
+        return contentType.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("image/")
     }
 }

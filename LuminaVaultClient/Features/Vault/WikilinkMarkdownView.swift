@@ -39,8 +39,8 @@ struct WikilinkMarkdownView: View {
 
     /// The note's markdown with its images rewritten, when this is a note.
     private var noteMarkdown: NoteImageMarkdown.Rendered? {
-        guard noteImages != nil, renderedMarkdownOverride == nil else { return nil }
-        return NoteImageMarkdown.render(markdown)
+        guard let noteImages, renderedMarkdownOverride == nil else { return nil }
+        return noteImages.rendered(markdown)
     }
 
     init(
