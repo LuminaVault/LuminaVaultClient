@@ -6,6 +6,7 @@ import ImageIO
 import LuminaVaultShared
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// What the reader shows where a note has an image.
 nonisolated enum NoteImageResult {
@@ -23,11 +24,16 @@ final class NoteImageStore {
     private let fetcher: NoteImageFetcher
     private let decode: Decode
     private let cache = NSCache<NSString, UIImage>()
-    private let limiter: NoteImageLimiter
+    private let vaultLimiter: NoteImageLimiter
+    /// Its own places: a slow site can hold one for two minutes, and the
+    /// vault's images do not wait behind it.
+    private let remoteLimiter: NoteImageLimiter
     private var lastRendered: (source: String, rendered: NoteImageMarkdown.Rendered)?
 
     /// How many images are fetched and decoded at one time.
     static let loadsAtOnce = 4
+    /// The same, for images on other sites.
+    static let remoteLoadsAtOnce = 3
 
     init(
         note: NotePlace,
@@ -40,7 +46,8 @@ final class NoteImageStore {
         self.gate = gate
         self.fetcher = fetcher
         self.decode = decode
-        limiter = NoteImageLimiter(limit: loadsAtOnce)
+        vaultLimiter = NoteImageLimiter(limit: loadsAtOnce)
+        remoteLimiter = NoteImageLimiter(limit: Self.remoteLoadsAtOnce)
         // Decoded pixels; the pictures on screen are held by their views.
         cache.totalCostLimit = 64 * 1024 * 1024
     }
@@ -99,6 +106,7 @@ final class NoteImageStore {
 
         // A few at a time, the fetch and the decode as one turn: an image
         // that waits holds no bytes, and a cancelled one gives its turn back.
+        let limiter = if case .remote = link.source { remoteLimiter } else { vaultLimiter }
         return try await limiter.run {
             // It may have been loaded while this one waited.
             if let cached = cache.object(forKey: key) {
@@ -207,10 +215,12 @@ nonisolated enum NoteImageDecoder {
     /// The long side of an image that stands by itself, in pixels.
     static let blockPixels = 1600
 
-    /// The most pixels a picture may say it has. Past any camera, and a
-    /// small file can claim far more: decoding one, even to make it small,
-    /// can take memory by the gigabyte.
-    static let maxSourcePixels = 250_000_000
+    /// The most pixels a picture may say it has. A small file can claim far
+    /// more than it holds, and most formats are decoded whole even to make
+    /// them small: at four bytes a pixel this is 400 MB.
+    static let maxSourcePixels = 100_000_000
+    /// JPEG is made small while it is decoded, and phones take 200-megapixel ones.
+    static let maxJPEGPixels = 250_000_000
     static let maxSourceSide = 65535
 
     static func isDecodable(width: Int, height: Int, maxPixels: Int = maxSourcePixels) -> Bool {
@@ -228,11 +238,19 @@ nonisolated enum NoteImageDecoder {
         return (width, height)
     }
 
-    static func downsample(_ data: Data, maxPixel: Int, maxSourcePixels: Int = maxSourcePixels) -> UIImage? {
+    static func maxPixels(for source: CGImageSource) -> Int {
+        CGImageSourceGetType(source) as String? == UTType.jpeg.identifier ? maxJPEGPixels : maxSourcePixels
+    }
+
+    /// `maxSourcePixels` is the limit for the picture's format when left out.
+    static func downsample(_ data: Data, maxPixel: Int, maxSourcePixels: Int? = nil) -> UIImage? {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions),
               let size = pixelSize(of: source),
-              isDecodable(width: size.width, height: size.height, maxPixels: maxSourcePixels)
+              isDecodable(
+                  width: size.width, height: size.height,
+                  maxPixels: maxSourcePixels ?? maxPixels(for: source),
+              )
         else { return nil }
         let options = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

@@ -24,7 +24,7 @@ import SwiftUI
 //   * Position alone — the old scheme — is stable but says the wrong thing.
 //     A job re-runs, block 0 goes from a stat card to a chart, and SwiftUI is
 //     told it is the same row: it carries the previous view's state (an
-//     in-flight `AsyncImage` download, a `Chart`'s animation) into unrelated
+//     in-flight image download, a `Chart`'s animation) into unrelated
 //     content.
 //   * Content alone is right about change but is not unique. Rendered
 //     documents repeat themselves constantly — "N/A" table cells, a flat
@@ -272,14 +272,9 @@ private struct BlockView: View {
     @ViewBuilder
     private var imageView: some View {
         if let urlString = block.url, let url = URL(string: urlString) {
-            AsyncImage(url: url) { image in
-                image.resizable().scaledToFit()
-            } placeholder: {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(palette.surface.opacity(0.4))
-                    .frame(height: 160)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            // The address is the model's: it waits for a tap.
+            TapToLoadImage(url: url, title: block.label ?? block.text ?? "Image", minHeight: 160)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
 

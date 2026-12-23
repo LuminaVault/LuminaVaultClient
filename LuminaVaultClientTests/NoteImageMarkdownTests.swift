@@ -329,6 +329,24 @@ final class NoteImageMarkdownTests: XCTestCase {
         }
     }
 
+    func testBackticksFourSpacesInDoNotCloseAFence() {
+        let sources = [
+            "```\n    ```\n![a](https://example.com/a.png)\n```\n![b](https://example.com/b.png)",
+            "- item\n  ```\n      ```\n  ![a](https://example.com/a.png)\n  ```\n  ![b](https://example.com/b.png)",
+            "> ```\n> > ```\n> ![a](https://example.com/a.png)\n> ```\n> ![b](https://example.com/b.png)",
+        ]
+        for source in sources {
+            XCTAssertEqual(
+                NoteImageMarkdown.render(source).remoteAddresses, ["https://example.com/b.png"], source,
+            )
+        }
+    }
+
+    func testAClosingFenceUpToThreeSpacesInStillCloses() {
+        let source = "```\n![a](https://example.com/a.png)\n   ```\n![b](https://example.com/b.png)"
+        XCTAssertEqual(NoteImageMarkdown.render(source).remoteAddresses, ["https://example.com/b.png"])
+    }
+
     // MARK: - Long notes
 
     /// Reading ahead for nothing is what made this slow, so that is what is

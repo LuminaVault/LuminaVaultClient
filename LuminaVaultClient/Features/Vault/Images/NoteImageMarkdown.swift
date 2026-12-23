@@ -208,7 +208,10 @@ nonisolated enum NoteImageMarkdown {
                     break
                 }
                 let next = lineEnd(from: at)
-                if let closing = fenceRun(at: inner.content), closing.mark == opening.mark,
+                // Four columns in, or in a quote of its own, it is code and
+                // the block goes on.
+                if inner.quotes == line.quotes, inner.indent - (item ?? 0) < 4,
+                   let closing = fenceRun(at: inner.content), closing.mark == opening.mark,
                    closing.length >= opening.length, chars[closing.end ..< next].allSatisfy(\.isWhitespace)
                 {
                     at = next
