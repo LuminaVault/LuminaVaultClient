@@ -58,6 +58,21 @@ final class WikilinkParserTests: XCTestCase {
         let link = try XCTUnwrap(WikilinkParser.link(from: firstURL))
         XCTAssertEqual(link.kind, .note("Project Plan"))
     }
+
+    func testEmbedIsNotALink() {
+        // As a link it became an image with a wikilink address, which drew
+        // as nothing: the embed vanished from the note.
+        for markdown in ["![[photo.png]]", "See ![[Another note|shown as]] here."] {
+            XCTAssertTrue(WikilinkParser.links(in: markdown).isEmpty)
+            XCTAssertEqual(WikilinkParser.markdownByRenderingLinks(in: markdown), markdown)
+        }
+    }
+
+    func testLinkAfterAnEmbedIsStillALink() {
+        let rendered = WikilinkParser.markdownByRenderingLinks(in: "![[photo.png]] and [[Project Plan]]")
+        XCTAssertTrue(rendered.hasPrefix("![[photo.png]] and [Project Plan](luminavault-wikilink://note"))
+        XCTAssertEqual(WikilinkParser.links(in: "Wow! [[Project Plan]]").count, 1)
+    }
 }
 
 private extension String {

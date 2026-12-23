@@ -25,6 +25,9 @@ struct MarkdownReaderView: View {
 
     @State private var rawText: String?
     @State private var isMarkdown = false
+    /// The file itself, when it is a picture.
+    @State private var imageFile: UIImage?
+    @State private var imageFileProblem: String?
     @State private var isLoading = true
     @State private var error: String?
 
@@ -227,6 +230,7 @@ struct MarkdownReaderView: View {
         } else if let rawText, isMarkdown {
             WikilinkMarkdownView(
                 markdown: showsProperties && propertiesError == nil ? NoteFrontmatter.strip(rawText) : rawText,
+                images: .note(NotePlace(path: file.path, spaceID: file.spaceId)),
                 vaultClient: vaultClient,
                 memoryClient: memoryClient
             )
@@ -242,8 +246,16 @@ struct MarkdownReaderView: View {
                 .foregroundStyle(palette.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
+        } else if let imageFile {
+            Image(uiImage: imageFile)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: imageFile.size.width)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(displayTitle)
         } else {
-            Text("Binary file — preview unavailable.")
+            Text(imageFileProblem ?? "Binary file — preview unavailable.")
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textSecondary)
         }
@@ -489,7 +501,15 @@ struct MarkdownReaderView: View {
             let isText = contentType.hasPrefix("text/")
                 || contentType.contains("markdown")
                 || contentType == "application/json"
-            guard isText else { return }
+            guard isText else {
+                if contentType.hasPrefix("image/") || NoteImagePaths.isImagePath(file.path) {
+                    imageFile = await NoteImageDecoder.downsampled(data, maxPixel: NoteImageDecoder.blockPixels)
+                    imageFileProblem = imageFile == nil
+                        ? "This device cannot show \(NoteImagePaths.name(of: file.path))."
+                        : nil
+                }
+                return
+            }
             let text = String(data: data, encoding: .utf8) ?? ""
             self.rawText = text
             self.baseSHA = NoteVersion.sha256(data)
