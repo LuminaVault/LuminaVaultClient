@@ -50,7 +50,8 @@ enum AuthProviderOption: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// The rows this *build* can offer. Mirrors `SSORow`: Google and X appear
-    /// only when their client IDs are configured. Phone + email + passkey are
+    /// only when their client IDs are configured. Phone + email appear only
+    /// when the service can send codes (`Config.sendsSignInCodes`). Passkey is
     /// always available; Apple is always shown because §4.8 mandates SIWA
     /// presence whenever any third party identity option is offered.
     ///
@@ -65,7 +66,7 @@ enum AuthProviderOption: String, CaseIterable, Identifiable, Sendable {
         if Config.googleClientID != nil { providers.append(.google) }
         if Config.xClientID != nil { providers.append(.x) }
         providers.append(.passkey)
-        providers.append(contentsOf: [.phone, .email])
+        if Config.sendsSignInCodes { providers.append(contentsOf: [.phone, .email]) }
         return providers
     }
 }

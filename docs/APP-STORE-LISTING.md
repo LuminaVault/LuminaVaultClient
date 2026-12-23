@@ -98,9 +98,10 @@ Do **not** reuse the marketing account `adademo`.
 - [x] Nothing leads to a paywall while billing enforcement is off (`BillingService.sellsPlans`).
 - [x] Screenshots: iPhone 6.9" and iPad 13", real UI, synthetic data (Home, a note, Brain, Spaces). Sources and `compose.py` are in `marketing/app-store/`.
 - [ ] A first screenshot of a chat answer with its sources. It must be a real production answer, so it waits for the review account.
-- [ ] Review account on production, seeded, with its sign-in entered under App Review Information.
+- [x] Review account on production, seeded, with its sign-in entered under App Review Information (2026-12-23).
 - [x] Age rating, content rights, price (free) and countries (all), 2026-12-23.
 - [x] App Privacy answers published on the App Store Connect website (`APP-STORE-SUBMISSION.md` §2), 2026-12-23.
 - [ ] Name phone numbers, location tags and voice recordings in the privacy policy (web app).
+- [x] Phone sign-in, email codes and password reset are hidden (`Config.sendsSignInCodes`): production has no SMS or email provider, so no code arrives.
 - [x] `CONFIG_RELEASE_XCCONFIG` repository secret and production signing (2026-12-23). The `App Store Release` workflow uploads the build.
 - [ ] Turn billing enforcement on only together with approved products: it brings the purchase screens back.

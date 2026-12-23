@@ -51,6 +51,21 @@ final class AuthLandingViewTests: XCTestCase {
         XCTAssertNil(AuthProviderOption(rawValue: raw))
     }
 
+    func testSignInOffersNothingThatNeedsACodeWhileNoneCanBeSent() {
+        let offered = AuthProviderOption.configured
+        XCTAssertTrue(offered.contains(.apple))
+        XCTAssertTrue(offered.contains(.passkey))
+        XCTAssertEqual(offered.contains(.phone), Config.sendsSignInCodes)
+        XCTAssertEqual(offered.contains(.email), Config.sendsSignInCodes)
+        XCTAssertFalse(Config.sendsSignInCodes, "Production has no SMS or email provider yet")
+    }
+
+    func testForgottenPasswordWritesToSupport() throws {
+        let url = try XCTUnwrap(Config.passwordHelpURL)
+        XCTAssertEqual(url.scheme, "mailto")
+        XCTAssertTrue(url.absoluteString.contains(Config.supportEmail))
+    }
+
     func testAllCasesAreSurfacedByCaseIterable() {
         // Lock the ordering — UI relies on `AuthProviderOption.allCases`
         // staying in this order for snapshot tests when they land.

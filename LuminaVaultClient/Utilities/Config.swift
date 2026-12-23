@@ -78,6 +78,17 @@ nonisolated enum Config {
         infoString("LV_SUPPORT_EMAIL") ?? "fernando@facorreia.com"
     }
 
+    /// Whether the service can send sign-in and reset codes. Production has no
+    /// SMS or email provider (`SMS_KIND` and `EMAIL_KIND` are `logging`), so a
+    /// code never arrives. Turn this on together with a provider: it brings
+    /// back phone, email code and password reset.
+    static let sendsSignInCodes = false
+
+    /// Opens a message to support for someone who forgot their password.
+    static var passwordHelpURL: URL? {
+        URL(string: "mailto:\(supportEmail)?subject=Reset%20my%20LuminaVault%20password")
+    }
+
     /// Invite to the LuminaVault channel of the Discord server, surfaced from
     /// Settings → About beside the support email.
     static var discordURL: URL {

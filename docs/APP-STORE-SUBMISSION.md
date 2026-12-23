@@ -44,7 +44,7 @@ run ATT-tracking; if PostHog is configured for cross-app/3rd-party linkage, flip
 | Data type | Category | Purpose | Linked | Tracking |
 | --- | --- | --- | --- | --- |
 | Email address | Contact Info | App Functionality, Account | Yes | No |
-| Phone number | Contact Info | App Functionality (phone auth) | Yes | No |
+| Phone number | Contact Info | App Functionality (phone sign-in, hidden while no SMS provider is set) | Yes | No |
 | Health | Health & Fitness | App Functionality | Yes | No |
 | Precise location | Location | App Functionality (location tag on a note or photo) | Yes | No |
 | Photos or Videos | User Content | App Functionality | Yes | No |
@@ -127,8 +127,8 @@ the service on session restore too, and only then turn enforcement on.
 
 ## 5. App Review notes
 
-- **Demo account:** create one and paste credentials (email + password / phone +
-  fixed code) so review can sign in without OTP friction. **[decide]**
+- **Demo account:** saved in the draft (2026-12-23): an ordinary account that signs
+  in with email and password. Its password is in the owner's keychain.
 - **IAP review:** submit at least one subscription "for review" attached to this
   app version. Note in review notes that tiers gate AI/feature limits.
 - **Sign in with Apple** is present (required when other social logins exist — satisfied).

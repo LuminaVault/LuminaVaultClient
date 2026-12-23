@@ -40,11 +40,9 @@ struct SignInView: View {
 
                 HStack {
                     Spacer()
-                    NavigationLink("Forgot password?") {
-                        ForgotPasswordView(vm: vm)
-                    }
-                    .font(.system(.caption2, weight: .semibold))
-                    .foregroundStyle(palette.primary.opacity(0.6))
+                    forgotPassword
+                        .font(.system(.caption2, weight: .semibold))
+                        .foregroundStyle(palette.primary.opacity(0.6))
                 }
                 .padding(.top, 6).padding(.bottom, 16)
 
@@ -68,6 +66,19 @@ struct SignInView: View {
             .padding(.horizontal, 24).padding(.top, 32).padding(.bottom, 40)
         }
         .lvBackground()
+    }
+
+    /// A reset needs a code by email. While the service cannot send one, this
+    /// writes to support instead of opening a flow that never finishes.
+    @ViewBuilder
+    private var forgotPassword: some View {
+        if Config.sendsSignInCodes {
+            NavigationLink("Forgot password?") {
+                ForgotPasswordView(vm: vm)
+            }
+        } else if let mailto = Config.passwordHelpURL {
+            Link("Forgot password? Email us", destination: mailto)
+        }
     }
 }
 
