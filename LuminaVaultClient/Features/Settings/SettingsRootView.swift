@@ -370,7 +370,10 @@ struct SettingsRootView: View {
                         }
 
                         LVSectionCard("App") {
-                            LVSettingsRow("Subscription", icon: .creditcard) {
+                            LVSettingsRow(
+                                BillingService.sellsPlans(appState.billingService) ? "Subscription" : "Usage",
+                                icon: .creditcard
+                            ) {
                                 SubscriptionView()
                             }
                             LVSettingsDivider()

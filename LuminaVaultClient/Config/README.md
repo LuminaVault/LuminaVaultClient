@@ -63,7 +63,7 @@ The file-based plist is required for `CFBundleURLTypes`, which Google Sign-In ne
 
 | Key | Used by | Notes |
 | --- | --- | --- |
-| `API_BASE_URL` | `Config.hostedAPIBaseURL` | Hosted API URL, normally `https://api.luminavault.com` |
+| `API_BASE_URL` | `Config.hostedAPIBaseURL` | Hosted API URL, normally `https://api.luminavault.fyi` |
 | `APPLE_SERVICE_ID` | `Config.appleServiceID` | Must match server `OAUTH_APPLE_CLIENTID` audience |
 | `GID_CLIENT_ID` | Google Sign-In | Must match server `OAUTH_GOOGLE_CLIENTID` |
 | `REVERSED_CLIENT_ID` | Info.plist URL scheme | `com.googleusercontent.apps.<id>` |

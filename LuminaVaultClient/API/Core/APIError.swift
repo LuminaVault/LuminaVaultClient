@@ -53,12 +53,25 @@ nonisolated enum APIError: Error, LocalizedError {
                 return "This feature requires the \(tier.rawValue.capitalized) plan."
             }
             return "This feature requires an upgraded plan."
-        case .rateLimited:
-            return "You've hit today's limit. Try again later."
+        case .rateLimited(let retryAfter):
+            return Self.rateLimitMessage(retryAfter: retryAfter)
         case .tlsPinningFailed:
             return "Couldn't establish a secure connection to LuminaVault. "
                 + "Check for an app update, then try again."
         }
+    }
+
+    /// Most limits last a minute, so a daily limit is named only when the wait
+    /// is longer than an hour. The same sentences as the web's `rateLimitMessage`.
+    static func rateLimitMessage(retryAfter: TimeInterval?) -> String {
+        if let retryAfter, retryAfter > 3600 {
+            return "You've hit today's limit. Try again later."
+        }
+        let wait = retryAfter.flatMap { $0 > 0 ? $0 : nil } ?? 60
+        if wait > 90 { return "Too many requests. Try again in \(Int((wait / 60).rounded(.up))) minutes." }
+        if wait >= 60 { return "Too many requests. Try again in a minute." }
+        let seconds = Int(wait.rounded(.up))
+        return "Too many requests. Try again in \(seconds) \(seconds == 1 ? "second" : "seconds")."
     }
 
     /// True when the error is a cooperative cancel (SwiftUI `.task` teardown,

@@ -106,9 +106,9 @@ struct ValueDeliveryView: View {
         I just gave my AI agent a brain with Lumina. First captures:
         \(lines)
 
-        Lumina is the infra brain for AI agents — everything you save (articles, photos, voice memos, Slack threads) becomes a wiki-linked vault your agent grounds every answer in.
+        LuminaVault keeps your notes, links, photos and voice notes in one vault, and answers from them.
 
-        https://luminavault.com
+        https://luminavault.fyi
         """)
     }
 }

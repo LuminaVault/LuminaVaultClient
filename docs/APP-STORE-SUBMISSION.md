@@ -85,6 +85,10 @@ you haven't tested — Apple can reject for false accessibility claims.
 
 ## 4. Monetization — In-App Purchases (auto-renewable subscriptions)
 
+> **Not for 1.0.** Billing enforcement is off, the app shows no purchase screens and
+> no product exists. Skip this section, and steps 3 and the subscription part of
+> step 9 in §7, until plans go on sale.
+
 ASC → Features → Subscriptions. One **Subscription Group**: `LV Subscriptions`
 (all four products → StoreKit treats them as upgrade/downgrade of one sub).
 Product IDs must match `Services/Billing/RCProduct.swift` **verbatim**.
@@ -128,7 +132,8 @@ offering (4 packages, lowest tier first). Put `LV_RC_API_KEY` (the public
 
 ## 6. Screenshots (required for public release; not for internal TestFlight)
 
-Need 6.9" (iPhone 16 Pro Max) and 6.5" sets minimum. Optional: run the
+Need one 6.9" iPhone set (1320 x 2868; App Store Connect scales it down for smaller
+iPhones) and one 13" iPad set (2064 x 2752), because the app runs on iPad. Optional: run the
 `aso-appstore-screenshots` skill to generate ASO-optimized shots from the codebase.
 
 ---

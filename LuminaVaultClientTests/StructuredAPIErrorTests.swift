@@ -11,6 +11,21 @@ import XCTest
 final class StructuredAPIErrorTests: XCTestCase {
     private func data(_ json: String) -> Data { Data(json.utf8) }
 
+    func testRateLimitNamesTheRealWait() {
+        let cases: [(TimeInterval?, String)] = [
+            (nil, "Too many requests. Try again in a minute."),
+            (0, "Too many requests. Try again in a minute."),
+            (1, "Too many requests. Try again in 1 second."),
+            (42, "Too many requests. Try again in 42 seconds."),
+            (60, "Too many requests. Try again in a minute."),
+            (600, "Too many requests. Try again in 10 minutes."),
+            (7200, "You've hit today's limit. Try again later."),
+        ]
+        for (wait, text) in cases {
+            XCTAssertEqual(APIError.rateLimited(retryAfter: wait).userFacingMessage, text)
+        }
+    }
+
     func testParsesFullEnvelope() {
         let parsed = StructuredAPIError.parse(
             from: data(#"{"error":{"code":"byok_keys_required","message":"Add an LLM API key.","cta":["add_key"]}}"#)

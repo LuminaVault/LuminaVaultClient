@@ -21,5 +21,5 @@ POSTHOG_HOST = https:/$()/eu.i.posthog.com
 SENTRY_DSN = https:/$()/REPLACE_WITH_SENTRY_DSN
 SENTRY_ENVIRONMENT = debug
 
-LV_TERMS_URL = https:/$()/luminavault.com/terms
-LV_PRIVACY_URL = https:/$()/luminavault.com/privacy
+LV_TERMS_URL = https:/$()/luminavault.fyi/terms
+LV_PRIVACY_URL = https:/$()/luminavault.fyi/privacy

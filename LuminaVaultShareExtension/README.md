@@ -21,7 +21,7 @@ Both the host app and extension receive build settings from the same configurati
 
 | Key | Used by | Notes |
 | --- | --- | --- |
-| `API_BASE_URL` | Share extension direct save client | Hosted backend URL, normally `https://api.luminavault.com` |
+| `API_BASE_URL` | Share extension direct save client | Hosted backend URL, normally `https://api.luminavault.fyi` |
 | `KEYCHAIN_ACCESS_GROUP` | Host app and extension keychain sharing | Normally `$(AppIdentifierPrefix)com.lumina.fernando.shared` |
 
 The host app mirrors the current access token into `KEYCHAIN_ACCESS_GROUP`. The extension reads that token directly, so this value must match exactly across targets and provisioning profiles.

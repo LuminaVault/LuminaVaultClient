@@ -45,6 +45,13 @@ final class BillingService {
     /// endpoints. Surfaces in the UI so QA can verify the kill-switch.
     private(set) var enforcementEnabled: Bool = false
 
+    /// Whether to show anything that leads to a purchase. While the server
+    /// enforces no plan there is nothing on sale, and an Upgrade button would
+    /// open a paywall with no products (App Review 2.1 and 3.1.1).
+    static func sellsPlans(_ billing: BillingService?) -> Bool {
+        billing?.enforcementEnabled == true
+    }
+
     /// Last user-surfaceable error from `refreshFromServer` / `purchase` /
     /// `restorePurchases`. Reset on the next successful call.
     private(set) var lastError: String?

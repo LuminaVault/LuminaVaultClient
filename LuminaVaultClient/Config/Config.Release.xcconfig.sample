@@ -1,7 +1,7 @@
 // LuminaVault App Store configuration sample.
 // Copy to Config.Release.xcconfig and fill production values.
 
-API_BASE_URL = https:/$()/api.luminavault.com
+API_BASE_URL = https:/$()/api.luminavault.fyi
 KEYCHAIN_ACCESS_GROUP = $(AppIdentifierPrefix)com.lumina.fernando.shared
 WEBAUTHN_RP_ID = REPLACE_WITH_WEBAUTHN_RP_ID
 
@@ -19,5 +19,5 @@ POSTHOG_HOST = https:/$()/eu.i.posthog.com
 SENTRY_DSN = https:/$()/REPLACE_WITH_SENTRY_DSN
 SENTRY_ENVIRONMENT = production
 
-LV_TERMS_URL = https:/$()/luminavault.com/terms
-LV_PRIVACY_URL = https:/$()/luminavault.com/privacy
+LV_TERMS_URL = https:/$()/luminavault.fyi/terms
+LV_PRIVACY_URL = https:/$()/luminavault.fyi/privacy

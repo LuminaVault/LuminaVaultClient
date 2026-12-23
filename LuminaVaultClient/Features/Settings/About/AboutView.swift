@@ -105,7 +105,7 @@ struct AboutView: View {
     private var connectSection: some View {
         Section("Connect") {
             Link(destination: Config.websiteURL) {
-                Label("luminavault.com", systemImage: "globe")
+                Label("luminavault.fyi", systemImage: "globe")
             }
             if let mailto = URL(string: "mailto:\(Config.supportEmail)") {
                 Link(destination: mailto) {

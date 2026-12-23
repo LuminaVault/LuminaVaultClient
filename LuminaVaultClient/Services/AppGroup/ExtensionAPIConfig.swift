@@ -22,7 +22,7 @@ nonisolated enum ExtensionAPIConfig {
 
     // A literal that always parses; the unwrap cannot fail.
     // swiftlint:disable:next force_unwrapping
-    private static let fallbackBaseURL = URL(string: "https://api.luminavault.com")!
+    private static let fallbackBaseURL = URL(string: "https://api.luminavault.fyi")!
 
     static var keychainAccessGroup: String? {
         infoString("KEYCHAIN_ACCESS_GROUP")
