@@ -596,8 +596,7 @@ final class DriveBackupViewModelTests: XCTestCase {
     // MARK: - Copy
 
     func testProblemLines() async {
-        let reconnect = "Google stopped accepting Lumina's access. Reconnect Google Drive. "
-            + "If this happens every week, the Google app is still in testing mode."
+        let reconnect = "Google stopped accepting Lumina's access. Reconnect Google Drive."
         let cases: [(DriveBackupStatusDTO, String?)] = [
             (.linked(), nil),
             (.linked(needsReauth: true), reconnect),
