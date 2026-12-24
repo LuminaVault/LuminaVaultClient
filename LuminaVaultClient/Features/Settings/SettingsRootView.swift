@@ -13,6 +13,7 @@ struct SettingsRootView: View {
     @Environment(\.lvPalette) private var palette
     /// Settings is a sheet from Home rather than a tab, so it closes itself.
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.captureCoordinator) private var captureCoordinator
     /// Settings › "Show me around". Supplied by `MainTabView`; `nil` when no
     /// shell is hosting, which is when the row has nothing to reopen.
     @Environment(\.lvReopenGuidedStart) private var reopenGuidedStart
@@ -21,6 +22,9 @@ struct SettingsRootView: View {
     @State private var showingDataAccess: Bool
     /// The server decides this from the account's plan. Off until it answers.
     @State private var canBuildWorkflows = false
+    /// From `GET /v1/community/me`. The row is absent while the board is off.
+    @State private var communityEnabled = false
+    @State private var signOut: SignOutViewModel?
 
     /// `startAtDataAccess` seeds the push once, when the view is created. It is not
     /// re-applied from `.task` or `.onAppear`: those run again when the root
@@ -85,6 +89,22 @@ struct SettingsRootView: View {
                                     )
                                 }
                             )
+                        }
+
+                        // The board's other way in, Home's Daily Post row,
+                        // is absent until the day's post is out.
+                        if communityEnabled {
+                            LVSectionCard("Community") {
+                                LVSettingsRow(
+                                    "Community",
+                                    subtitle: "Read, post, report and block.",
+                                    icon: .bubbleLeftAndBubbleRight
+                                ) {
+                                    CommunityBoardView(
+                                        vm: CommunityBoardViewModel(client: appState.makeCommunityClient())
+                                    )
+                                }
+                            }
                         }
 
                         // HER-255 — Theme + light/dark switch
@@ -164,7 +184,10 @@ struct SettingsRootView: View {
                                     viewModel: PrivacyDataViewModel(
                                         vaultClient: vaultClient,
                                         accountClient: accountClient,
-                                        appState: appState
+                                        appState: appState,
+                                        clearDevice: { [queue = captureCoordinator?.queue] in
+                                            await LocalAccountData.clear(queue: queue)
+                                        }
                                     ),
                                     securityViewModel: SecuritySettingsViewModel(keychain: appState.keychain),
                                     driveBackupViewModel: DriveBackupViewModel(
@@ -408,6 +431,12 @@ struct SettingsRootView: View {
                             // HER-300/5 — "Model Preferences" was folded into
                             // the new "Intelligence" row under Connections.
                         }
+
+                        LVSectionCard("Session") {
+                            LVSettingsButtonRow("Sign out", icon: .personCircleFill) {
+                                Task { await askToSignOut() }
+                            }
+                        }
                     }
                     .padding(.horizontal, LVSpacing.lg)
                     .padding(.top, LVSpacing.xl)
@@ -419,7 +448,20 @@ struct SettingsRootView: View {
             .task {
                 if let limits = try? await workflowsClient.limits() { canBuildWorkflows = limits.canAuthor }
             }
+            .task {
+                communityEnabled = (try? await appState.makeCommunityClient().me().enabled) ?? false
+            }
             .navigationBarTitleDisplayMode(.inline)
+            .alert(
+                "Sign out?",
+                isPresented: Binding(get: { signOut?.isAsking ?? false }, set: { signOut?.isAsking = $0 }),
+                presenting: signOut
+            ) { model in
+                Button("Sign out", role: .destructive) { Task { await model.confirm() } }
+                Button("Cancel", role: .cancel) {}
+            } message: { model in
+                Text(model.message)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
@@ -427,6 +469,12 @@ struct SettingsRootView: View {
             }
             .navigationDestination(isPresented: $showingDataAccess) { dataAccessView }
         }
+    }
+
+    private func askToSignOut() async {
+        let model = SignOutViewModel(queue: captureCoordinator?.queue, signOut: { [appState] in await appState.signOut() })
+        signOut = model
+        await model.ask()
     }
 
     // MARK: - Client wiring (mirrors MainTabView's per-tab factories)

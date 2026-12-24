@@ -58,16 +58,19 @@ final class PrivacyDataViewModel {
     private let vaultClient: any VaultClientProtocol
     private let accountClient: any AccountClientProtocol
     private let appState: AppState
+    private let clearDevice: () async -> Void
     private let expectedConfirmation: String
 
     init(
         vaultClient: any VaultClientProtocol,
         accountClient: any AccountClientProtocol,
-        appState: AppState
+        appState: AppState,
+        clearDevice: @escaping () async -> Void
     ) {
         self.vaultClient = vaultClient
         self.accountClient = accountClient
         self.appState = appState
+        self.clearDevice = clearDevice
         self.expectedConfirmation = appState.currentEmail ?? ""
     }
 
@@ -81,8 +84,9 @@ final class PrivacyDataViewModel {
         deletionConfirmInput.trimmingCharacters(in: .whitespacesAndNewlines) == requiredConfirmationPhrase
     }
 
+    /// Enabled while `.confirming`: the only phase that draws the button.
     var canDelete: Bool {
-        deletionConfirmed && hasDismissedExportSheet && deletePhase == .idle
+        deletionConfirmed && hasDismissedExportSheet && deletePhase == .confirming
     }
 
     // MARK: - Export
@@ -147,6 +151,7 @@ final class PrivacyDataViewModel {
             try await accountClient.deleteAccount()
             // PostHog: capture account deletion before signOut resets the identity
             PostHogSDK.shared.capture("account_deleted")
+            await clearDevice()
             await appState.signOut()
         } catch {
             deletePhase = .failed(error.localizedDescription)

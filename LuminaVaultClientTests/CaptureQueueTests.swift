@@ -39,6 +39,18 @@ final class CaptureQueueTests: XCTestCase {
         XCTAssertTrue(after.isEmpty)
     }
 
+    func testDeleteAllRemovesWaitingAndFailedRows() async throws {
+        try await queue.enqueue(.textFile(body: "waiting"))
+        try await queue.enqueue(.textFile(body: "failed"))
+        let first = try await queue.pending()[0].id
+        try await queue.markFailure(id: first, error: "offline", flipToFailed: true)
+
+        try await queue.deleteAll()
+
+        let left = try await queue.count()
+        XCTAssertEqual(left, 0)
+    }
+
     func testTextFileSnapshotPreservesSpaceAndMarkdownBytes() async throws {
         let spaceID = UUID()
         let snapshot = CaptureSnapshot.textFile(
