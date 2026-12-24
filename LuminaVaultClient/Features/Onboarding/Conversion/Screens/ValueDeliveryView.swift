@@ -14,13 +14,24 @@ struct ValueDeliveryView: View {
     @State private var shareItem: ShareItem?
 
     private var pickedCaptures: [FunnelSampleCapture] {
-        FunnelSampleCapture.all.filter { state.demoPickedCaptureIDs.contains($0.id) }
+        Self.captures(pickedIDs: state.demoPickedCaptureIDs)
+    }
+
+    /// What the user picked, or the first three samples if they skipped them all.
+    static func captures(pickedIDs: [UUID]) -> [FunnelSampleCapture] {
+        let picked = FunnelSampleCapture.all.filter { pickedIDs.contains($0.id) }
+        return picked.isEmpty ? Array(FunnelSampleCapture.all.prefix(3)) : picked
+    }
+
+    /// Offers a trial only while there is a plan to try.
+    static func primaryCTA(sellsPlans: Bool) -> String {
+        sellsPlans ? "Start my 14-day trial →" : "Continue"
     }
 
     var body: some View {
         FunnelScreenChrome(
             headline: "Here's what Lumina remembers about you so far.",
-            primaryCTA: "Start my 14-day trial →",
+            primaryCTA: Self.primaryCTA(sellsPlans: BillingService.sellsPlans(appState.billingService)),
             onPrimary: { state.advance() },
             secondaryCTA: "Send this to a friend",
             onSecondary: { presentShare() }

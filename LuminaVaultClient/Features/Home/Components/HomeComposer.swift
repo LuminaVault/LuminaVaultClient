@@ -86,6 +86,10 @@ struct HomeComposer: View {
             RoundedRectangle(cornerRadius: LVRadius.card, style: .continuous)
                 .fill(Color(.secondarySystemGroupedBackground))
         )
+        // Home shows this as one List row. With the automatic style, a tap on
+        // any button in a row fires all of them: Save also started a recording
+        // and opened the photo and file pickers.
+        .buttonStyle(.borderless)
     }
 
     /// Files the capture into a Space in the same request, the way the capture

@@ -80,18 +80,15 @@ final class ConversionFunnelStateTests: XCTestCase {
 
     // MARK: - Demo picks
 
-    func testDemoPickGatesAdvanceUntilThree() {
+    /// The empty deck's Continue button goes through this gate. Gating it on
+    /// three picks left anyone who skipped cards stuck in onboarding: Back only
+    /// returns to the processing screen, which advances straight here again.
+    func testDemoNeverBlocksAdvance() {
         let s = ConversionFunnelState()
         s.currentStep = .appDemo
-        XCTAssertFalse(s.canAdvanceFromCurrentStep, "0 picks → can't advance")
-
-        let captures = FunnelSampleCapture.all
-        s.recordDemoPick(captureID: captures[0].id)
-        XCTAssertFalse(s.canAdvanceFromCurrentStep)
-        s.recordDemoPick(captureID: captures[1].id)
-        XCTAssertFalse(s.canAdvanceFromCurrentStep)
-        s.recordDemoPick(captureID: captures[2].id)
-        XCTAssertTrue(s.canAdvanceFromCurrentStep)
+        XCTAssertTrue(s.canAdvanceFromCurrentStep, "0 picks can still leave the demo")
+        s.advance()
+        XCTAssertEqual(s.currentStep, .valueDelivery)
     }
 
     func testDemoPickCapsAtThreeAndRejectsDuplicates() {
@@ -117,10 +114,32 @@ final class ConversionFunnelStateTests: XCTestCase {
         XCTAssertEqual(filtered.count, FunnelSampleCapture.all.count)
     }
 
-    func testFilteredOnlyReturnsMatchingSources() {
-        let filtered = FunnelSampleCapture.filtered(by: [.healthData])
-        XCTAssertTrue(filtered.allSatisfy { $0.source == .healthData })
-        XCTAssertFalse(filtered.isEmpty, "at least one Health sample exists in the seed deck")
+    func testDeckPutsSelectedSourcesFirst() {
+        let deck = FunnelSampleCapture.filtered(by: [.healthData])
+        XCTAssertEqual(deck.first?.source, .healthData)
+    }
+
+    /// The screen asks for three picks, so every choice of sources has to deal
+    /// at least three cards.
+    func testDeckAlwaysHoldsEnoughCardsForThreePicks() {
+        for source in FunnelCaptureSource.allCases {
+            let deck = FunnelSampleCapture.filtered(by: [source])
+            XCTAssertGreaterThanOrEqual(deck.count, 3, "\(source) deals \(deck.count)")
+            XCTAssertEqual(Set(deck.map(\.id)).count, deck.count, "\(source) repeats a card")
+        }
+    }
+
+    // MARK: - Value delivery
+
+    func testValueDeliveryOffersATrialOnlyWhenPlansAreOnSale() {
+        XCTAssertFalse(ValueDeliveryView.primaryCTA(sellsPlans: false).localizedCaseInsensitiveContains("trial"))
+        XCTAssertTrue(ValueDeliveryView.primaryCTA(sellsPlans: true).localizedCaseInsensitiveContains("trial"))
+    }
+
+    func testValueDeliveryShowsSamplesWhenNothingWasPicked() {
+        XCTAssertEqual(ValueDeliveryView.captures(pickedIDs: []).count, 3)
+        let one = FunnelSampleCapture.all[4]
+        XCTAssertEqual(ValueDeliveryView.captures(pickedIDs: [one.id]), [one])
     }
 
     // MARK: - Progress fraction

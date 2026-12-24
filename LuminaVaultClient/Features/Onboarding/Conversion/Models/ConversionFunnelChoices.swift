@@ -97,7 +97,6 @@ enum FunnelCaptureSource: String, CaseIterable, Identifiable, Sendable, Codable 
     case photos
     case voiceMemos
     case healthData
-    case hermesGateways
     case manualNotes
 
     var id: String { rawValue }
@@ -108,7 +107,6 @@ enum FunnelCaptureSource: String, CaseIterable, Identifiable, Sendable, Codable 
         case .photos:          "📸"
         case .voiceMemos:      "🎤"
         case .healthData:      "❤️"
-        case .hermesGateways:  "💬"
         case .manualNotes:     "📝"
         }
     }
@@ -119,7 +117,6 @@ enum FunnelCaptureSource: String, CaseIterable, Identifiable, Sendable, Codable 
         case .photos:          "Photos + screenshots"
         case .voiceMemos:      "Voice memos"
         case .healthData:      "Health data (workouts, sleep)"
-        case .hermesGateways:  "Telegram / Slack (via Hermes)"
         case .manualNotes:     "Manual notes + memos"
         }
     }

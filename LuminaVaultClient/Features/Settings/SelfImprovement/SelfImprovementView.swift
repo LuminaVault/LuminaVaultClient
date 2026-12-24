@@ -79,6 +79,8 @@ struct SelfImprovementView: View {
                                     if hapticsEnabled { rejectHapticTrigger += 1 }
                                     Task { await viewModel.decide(change, approve: false) }
                                 }
+                                // Otherwise a tap anywhere in the List row rejects.
+                                .buttonStyle(.borderless)
                                 .disabled(!viewModel.canManage)
                                 Spacer()
                                 Button("Approve") { approvalCandidate = change }

@@ -44,11 +44,6 @@ struct ComparisonTableView: View {
                     .stroke(Color.gray.opacity(0.2), lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 14))
-
-            Text("Placeholder stat — replace with real reference post-launch.")
-                .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
-                .padding(.top, 8)
         }
     }
 

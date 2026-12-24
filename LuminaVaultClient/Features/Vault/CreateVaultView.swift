@@ -28,7 +28,7 @@ struct CreateVaultView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                    Text("Your private vault lives on your VPS. Everything stays under your control.")
+                    Text("Your vault is private to you. Export or delete everything in it at any time.")
                         .font(.system(size: 14, weight: .regular))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

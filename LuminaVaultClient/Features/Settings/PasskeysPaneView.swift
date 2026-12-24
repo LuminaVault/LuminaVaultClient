@@ -100,6 +100,8 @@ struct PasskeysPaneView: View {
                         Button("Revoke", role: .destructive) {
                             Task { await vm.revoke(credential) }
                         }
+                        // Otherwise a tap anywhere in the List row revokes.
+                        .buttonStyle(.borderless)
                         .font(.system(size: 12, weight: .semibold))
                     }
                 }
