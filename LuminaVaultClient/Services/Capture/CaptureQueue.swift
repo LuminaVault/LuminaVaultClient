@@ -22,13 +22,17 @@ protocol CaptureQueueProtocol: Sendable {
     func delete(id: UUID) async throws
     func markFailure(id: UUID, error: String, flipToFailed: Bool) async throws
     func count() async throws -> Int
+    /// Every row, waiting or failed. For sign-out and account deletion: a row
+    /// does not know whose it is, so the next account would upload it.
+    func deleteAll() async throws
 }
 
 extension CaptureQueueProtocol {
     // Defaults so the existing test fakes keep compiling; the real queue
-    // overrides both.
+    // overrides them.
     func failed() async throws -> [CaptureRowSnapshot] { [] }
     func retry(id _: UUID) async throws {}
+    func deleteAll() async throws {}
 }
 
 /// Inbound enqueue payload. Reference-types like SwiftData `@Model`
@@ -332,5 +336,13 @@ actor CaptureQueue: CaptureQueueProtocol {
     func count() async throws -> Int {
         let ctx = ModelContext(container)
         return try ctx.fetchCount(FetchDescriptor<PendingCapture>())
+    }
+
+    func deleteAll() async throws {
+        let ctx = ModelContext(container)
+        for row in try ctx.fetch(FetchDescriptor<PendingCapture>()) {
+            ctx.delete(row)
+        }
+        try ctx.save()
     }
 }

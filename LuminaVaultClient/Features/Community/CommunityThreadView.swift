@@ -9,6 +9,9 @@ import SwiftUI
 
 struct CommunityThreadView: View {
     @State private var vm: CommunityThreadViewModel
+    /// The board owns the profile; reporting and blocking need one.
+    private let hasProfile: () -> Bool
+    private let saveProfile: (_ handle: String, _ displayName: String) async throws -> Void
     /// Tells the board a block or delete happened here, so it agrees.
     private let onBlocked: (UUID) -> Void
     private let onDeleted: (UUID) -> Void
@@ -16,14 +19,20 @@ struct CommunityThreadView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var reporting: CommunityPostDTO?
     @State private var confirming: CommunityPendingConfirmation?
+    @State private var gate = CommunityModerationGate()
+    @State private var settingUpProfile = false
     @FocusState private var replyFocused: Bool
 
     init(
         vm: CommunityThreadViewModel,
+        hasProfile: @escaping () -> Bool,
+        saveProfile: @escaping (_ handle: String, _ displayName: String) async throws -> Void,
         onBlocked: @escaping (UUID) -> Void = { _ in },
         onDeleted: @escaping (UUID) -> Void = { _ in }
     ) {
         _vm = State(initialValue: vm)
+        self.hasProfile = hasProfile
+        self.saveProfile = saveProfile
         self.onBlocked = onBlocked
         self.onDeleted = onDeleted
     }
@@ -77,6 +86,11 @@ struct CommunityThreadView: View {
         .onChange(of: vm.isClosed) { _, closed in
             if closed { dismiss() }
         }
+        .sheet(isPresented: $settingUpProfile, onDismiss: {
+            if let action = gate.resume(hasProfile: hasProfile()) { present(action) }
+        }, content: {
+            CommunityProfileSetupSheet(existing: nil, onSave: saveProfile)
+        })
         .sheet(item: $reporting) { post in
             CommunityReportSheet(post: post) { reason, note in
                 try await vm.report(postID: post.id, reason: reason, note: note)
@@ -137,8 +151,8 @@ struct CommunityThreadView: View {
     private func actions(for post: CommunityPostDTO) -> some View {
         CommunityPostActions(
             post: post,
-            onReport: { reporting = $0 },
-            onBlock: { confirming = .block($0) },
+            onReport: { moderate(.report($0)) },
+            onBlock: { moderate(.block($0)) },
             onDelete: { confirming = .delete($0) }
         )
     }
@@ -178,6 +192,21 @@ struct CommunityThreadView: View {
         .padding(.horizontal, LVSpacing.base)
         .padding(.vertical, LVSpacing.sm)
         .background(.bar)
+    }
+
+    private func moderate(_ action: CommunityModerationAction) {
+        if let ready = gate.request(action, hasProfile: hasProfile()) {
+            present(ready)
+        } else {
+            settingUpProfile = true
+        }
+    }
+
+    private func present(_ action: CommunityModerationAction) {
+        switch action {
+        case .report(let post): reporting = post
+        case .block(let post): confirming = .block(post)
+        }
     }
 
     private func confirm(_ pending: CommunityPendingConfirmation) async {
