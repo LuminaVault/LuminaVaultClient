@@ -52,8 +52,8 @@ struct FunnelSampleCapture: Identifiable, Sendable, Equatable {
         ),
         .init(
             id: UUID(),
-            title: "Slack — pricing decision thread",
-            preview: "Decision: $14.99/mo Pro with 7-day trial. Reasoning: matches Notion AI; lower friction than annual.",
+            title: "Slack — launch date thread",
+            preview: "Decision: ship on Thursday. Reasoning: the docs are ready and support is fully staffed that day.",
             source: .hermesGateways,
             emoji: "💬"
         ),
@@ -66,13 +66,11 @@ struct FunnelSampleCapture: Identifiable, Sendable, Equatable {
         ),
     ]
 
-    /// Filter for the demo card stack: only return captures whose
-    /// source the user selected on Screen 8. If the user picked nothing
-    /// (skipped or zero selections), return everything so the demo
-    /// still has cards.
+    /// Cards for the demo stack: the sources the user selected on Screen 8
+    /// first, then the rest. The screen asks for three picks and most sources
+    /// have a single sample, so the selected ones alone can run out.
     static func filtered(by sources: Set<FunnelCaptureSource>) -> [FunnelSampleCapture] {
-        if sources.isEmpty { return all }
-        return all.filter { sources.contains($0.source) }
+        all.filter { sources.contains($0.source) } + all.filter { !sources.contains($0.source) }
     }
 }
 

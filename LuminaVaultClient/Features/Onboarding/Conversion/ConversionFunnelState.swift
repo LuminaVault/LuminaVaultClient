@@ -93,7 +93,7 @@ final class ConversionFunnelState {
         case .comparison:           return true
         case .captureSources:       return true     // skippable; demo falls back to all sources
         case .processing:           return true     // auto-advance
-        case .appDemo:              return demoPickedCaptureIDs.count >= 3
+        case .appDemo:              return true     // three picks auto-advance; an empty deck offers Continue
         case .valueDelivery:        return true
         case .notificationPrime:    return true     // both Enable and "Not now" advance
         }
