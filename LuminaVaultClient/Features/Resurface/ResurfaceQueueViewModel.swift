@@ -150,7 +150,9 @@ enum ResurfaceWidgetPublisher {
 
     nonisolated static func snapshot(for items: [ResurfaceItemDTO], at date: Date) -> ResurfaceWidgetSnapshot {
         ResurfaceWidgetSnapshot(
-            items: items.map { ResurfaceWidgetItem(memoryId: $0.memoryId, snippet: $0.snippet, why: $0.why) },
+            items: items.map {
+                ResurfaceWidgetItem(memoryId: $0.memoryId, snippet: $0.snippet.plainMemorySnippet, why: $0.why)
+            },
             updatedAt: date
         )
     }

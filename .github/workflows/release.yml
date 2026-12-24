@@ -1,8 +1,7 @@
 name: App Store Release
 
 # Ships the production identity (com.lumina.fernando) as a draft App Store
-# upload. Manual-only until the production App Store Connect app exists —
-# do not auto-fire on main until that app + match profiles are ready.
+# upload. Manual only. Nothing is submitted for review from here.
 
 on:
   workflow_dispatch:
@@ -14,7 +13,9 @@ on:
 
 jobs:
   release:
-    runs-on: macos-15
+    # The same runner and Xcode as testflight.yml, so the store build comes from
+    # the compiler the tests and TestFlight builds use.
+    runs-on: macos-26
     timeout-minutes: 90
     # Hard stop until the operator explicitly confirms.
     if: github.event.inputs.confirm == 'ship-production'
@@ -24,6 +25,7 @@ jobs:
       BUILD_NUMBER: ${{ github.run_number }}
       MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
       MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+      MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
       APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
       APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER_ID }}
       APP_STORE_CONNECT_API_KEY_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_KEY }}
@@ -32,10 +34,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select latest stable Xcode
+      - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: "26.4"
 
       - uses: ruby/setup-ruby@v1
         with:
@@ -56,14 +58,15 @@ jobs:
         run: |
           set -euo pipefail
           dest="LuminaVaultClient/Config/Config.Release.xcconfig"
-          if [ -n "${CONFIG_RELEASE_XCCONFIG:-}" ]; then
-            printf '%s\n' "$CONFIG_RELEASE_XCCONFIG" > "$dest"
-            echo "Wrote $dest from CONFIG_RELEASE_XCCONFIG secret"
-          elif [ -f "${dest}.sample" ]; then
-            cp "${dest}.sample" "$dest"
-            echo "Materialized $dest from sample (set CONFIG_RELEASE_XCCONFIG for real values)"
-          else
-            echo "Missing Release xcconfig sample" >&2
+          # Never the sample: a store build with placeholder keys has no Google
+          # sign-in, passkeys or crash reports, and nothing else would fail.
+          if [ -z "${CONFIG_RELEASE_XCCONFIG:-}" ]; then
+            echo "::error::Set the CONFIG_RELEASE_XCCONFIG secret first" >&2
+            exit 1
+          fi
+          printf '%s\n' "$CONFIG_RELEASE_XCCONFIG" > "$dest"
+          if grep -v '^[[:space:]]*//' "$dest" | grep -q 'REPLACE_WITH'; then
+            echo "::error::CONFIG_RELEASE_XCCONFIG still has placeholder values" >&2
             exit 1
           fi
           for cfg in Debug Beta; do

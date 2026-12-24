@@ -278,6 +278,28 @@ final class CommunityPresentationTests: XCTestCase {
         )
     }
 
+    func testReportWaitsForAProfileAndThenContinues() {
+        let post = CommunityFixtures.post()
+        var gate = CommunityModerationGate()
+
+        XCTAssertNil(gate.request(.report(post), hasProfile: false), "the server refuses a report without a profile")
+        XCTAssertEqual(gate.resume(hasProfile: true)?.id, CommunityModerationAction.report(post).id)
+        XCTAssertNil(gate.resume(hasProfile: true), "only once")
+    }
+
+    func testCancellingProfileSetupDropsTheReport() {
+        var gate = CommunityModerationGate()
+        XCTAssertNil(gate.request(.block(CommunityFixtures.post()), hasProfile: false))
+        XCTAssertNil(gate.resume(hasProfile: false))
+        XCTAssertNil(gate.resume(hasProfile: true))
+    }
+
+    func testReportGoesStraightThroughWithAProfile() {
+        let post = CommunityFixtures.post()
+        var gate = CommunityModerationGate()
+        XCTAssertEqual(gate.request(.report(post), hasProfile: true)?.id, CommunityModerationAction.report(post).id)
+    }
+
     func testHandleValidationMatchesServerPattern() {
         XCTAssertTrue(CommunityProfileSetupSheet.isValidHandle("ana_99"))
         XCTAssertFalse(CommunityProfileSetupSheet.isValidHandle("ab"))

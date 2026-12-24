@@ -204,8 +204,14 @@ nonisolated enum ConversationsEndpoints {
         /// `chat.app_actions` says this build draws `assistant_action` frames
         /// in chat and reloads what they changed, so the server may run the
         /// space, note and memory tools on a plain chat turn.
+        ///
+        /// `chat.hermes_run` is claimed only while agent runs work: with it, a
+        /// message that starts "write" or "create" makes the server try Hermes
+        /// first and answer only once that has failed.
         var additionalHeaders: [String: String] {
-            ["X-LV-Client-Caps": "chat.hermes_run, chat.app_actions"]
+            ["X-LV-Client-Caps": ShippedFeatures.hermesAgents
+                ? "chat.hermes_run, chat.app_actions"
+                : "chat.app_actions"]
         }
     }
 }

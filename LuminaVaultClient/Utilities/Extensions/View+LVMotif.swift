@@ -59,7 +59,7 @@ private struct LVSigilFrameModifier: ViewModifier {
 }
 
 /// Two L-shaped reticle ticks at the top-leading and bottom-trailing corners.
-private struct LVSigilCornerTicks: Shape {
+private nonisolated struct LVSigilCornerTicks: Shape {
     let length: CGFloat
 
     func path(in rect: CGRect) -> Path {

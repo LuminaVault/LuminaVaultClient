@@ -35,11 +35,12 @@ struct TrialCountdownBanner: View {
 
     // MARK: - Visibility
 
-    /// True iff there's a live `BillingService`, tier is `.trial`,
+    /// True iff there's a live `BillingService` that sells plans, tier is `.trial`,
     /// `daysRemaining` is non-nil, and it falls under the threshold.
     /// Exposed as `internal` for `TrialCountdownBannerVisibilityTests`.
     static func shouldShow(billing: BillingService?) -> Bool {
         guard let billing,
+              BillingService.sellsPlans(billing),
               billing.inTrial,
               billing.currentTier == .trial,
               let days = billing.daysRemaining,

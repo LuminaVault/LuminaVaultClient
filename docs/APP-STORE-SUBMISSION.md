@@ -21,8 +21,8 @@ Code/config side is done; this is the portal-side data to paste. Items marked
 | Subtitle (30 char) | Your AI knowledge vault **[decide]** |
 | Primary category | Productivity |
 | Secondary category | Utilities **[decide]** |
-| Content rights | Does **not** contain third-party content |
-| Age rating | Complete questionnaire → likely **17+** (unrestricted AI-generated content + user-generated content). **[decide]** |
+| Content rights | Uses third-party content (news headlines, links people save), with the rights to show it; set 2026-12-23 |
+| Age rating | Set 2026-12-23: user-generated content and health topics yes, everything else no or none (see `APP-STORE-LISTING.md`) |
 | Privacy Policy URL | `https://luminavault.fyi/privacy` |
 | License agreement | Apple standard EULA, or link `https://luminavault.fyi/terms` |
 | Support URL | `https://luminavault.fyi` **[decide — needs a support page/email]** |
@@ -35,8 +35,8 @@ Code/config side is done; this is the portal-side data to paste. Items marked
 
 ## 2. App Privacy (the "nutrition label")
 
-Source of truth = `LuminaVaultClient/PrivacyInfo.xcprivacy`. Mirror these in
-ASC → App Privacy. All are **linked to the user's identity** (account-based app)
+Published in App Store Connect on 2026-12-23. `LuminaVaultClient/PrivacyInfo.xcprivacy`
+says the same: change both together, and the privacy policy if it is new data. All are **linked to the user's identity** (account-based app)
 and **not used for tracking** (no ad/attribution SDKs) — **[verify]** you do not
 run ATT-tracking; if PostHog is configured for cross-app/3rd-party linkage, flip
 "Tracking" to Yes and add an ATT prompt.
@@ -44,12 +44,14 @@ run ATT-tracking; if PostHog is configured for cross-app/3rd-party linkage, flip
 | Data type | Category | Purpose | Linked | Tracking |
 | --- | --- | --- | --- | --- |
 | Email address | Contact Info | App Functionality, Account | Yes | No |
-| Phone number | Contact Info | App Functionality (phone auth) | Yes | No |
+| Phone number | Contact Info | App Functionality (phone sign-in, hidden while no SMS provider is set) | Yes | No |
 | Health | Health & Fitness | App Functionality | Yes | No |
+| Precise location | Location | App Functionality (location tag on a note or photo) | Yes | No |
 | Photos or Videos | User Content | App Functionality | Yes | No |
+| Audio data | User Content | App Functionality (voice notes) | Yes | No |
 | Other user content (notes/vault/messages) | User Content | App Functionality | Yes | No |
 | Customer support / other content | User Content | App Functionality | Yes | No |
-| User ID | Identifiers | App Functionality | Yes | No |
+| User ID | Identifiers | App Functionality, Analytics | Yes | No |
 | Purchase history | Purchases | App Functionality | Yes | No |
 | Product interaction | Usage Data | Analytics | Yes | No |
 | Crash data | Diagnostics | App Functionality | Yes | No |
@@ -85,6 +87,10 @@ you haven't tested — Apple can reject for false accessibility claims.
 
 ## 4. Monetization — In-App Purchases (auto-renewable subscriptions)
 
+> **Not for 1.0.** Billing enforcement is off, the app shows no purchase screens and
+> no product exists. Skip this section, and steps 3 and the subscription part of
+> step 9 in §7, until plans go on sale.
+
 ASC → Features → Subscriptions. One **Subscription Group**: `LV Subscriptions`
 (all four products → StoreKit treats them as upgrade/downgrade of one sub).
 Product IDs must match `Services/Billing/RCProduct.swift` **verbatim**.
@@ -112,12 +118,17 @@ offering (4 packages, lowest tier first). Put `LV_RC_API_KEY` (the public
 - Functional links to Privacy Policy + Terms (EULA)
 - A visible **Restore Purchases** button
 
+**Fix before the first paid release:** `AppState` makes the `BillingService` only
+in `handleAuthSuccess`, so after a relaunch it is nil and `sellsPlans` is false.
+Plan, upgrade, Manage and Restore then stay hidden until the next sign-in. Make
+the service on session restore too, and only then turn enforcement on.
+
 ---
 
 ## 5. App Review notes
 
-- **Demo account:** create one and paste credentials (email + password / phone +
-  fixed code) so review can sign in without OTP friction. **[decide]**
+- **Demo account:** saved in the draft (2026-12-23): an ordinary account that signs
+  in with email and password. Its password is in the owner's keychain.
 - **IAP review:** submit at least one subscription "for review" attached to this
   app version. Note in review notes that tiers gate AI/feature limits.
 - **Sign in with Apple** is present (required when other social logins exist — satisfied).
@@ -128,7 +139,8 @@ offering (4 packages, lowest tier first). Put `LV_RC_API_KEY` (the public
 
 ## 6. Screenshots (required for public release; not for internal TestFlight)
 
-Need 6.9" (iPhone 16 Pro Max) and 6.5" sets minimum. Optional: run the
+Need one 6.9" iPhone set (1320 x 2868; App Store Connect scales it down for smaller
+iPhones) and one 13" iPad set (2064 x 2752), because the app runs on iPad. Optional: run the
 `aso-appstore-screenshots` skill to generate ASO-optimized shots from the codebase.
 
 ---

@@ -515,7 +515,8 @@ struct MainTabView: View {
                         appState.openChat(conversationID: conversationID)
                     },
                     onRoute: openFromQuickAssistant,
-                    onRecovery: openRecoveryFromQuickAssistant
+                    onRecovery: openRecoveryFromQuickAssistant,
+                    offersUpgrade: BillingService.sellsPlans(appState.billingService)
                 )
                 .transition(.opacity)
             }

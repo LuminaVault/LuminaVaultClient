@@ -11,23 +11,6 @@ import XCTest
 
 final class AboutPaneSmokeTests: XCTestCase {
 
-    // MARK: - Social URLs
-
-    func testTikTokURLHasHost() {
-        XCTAssertNotNil(Config.tiktokURL.host)
-        XCTAssertEqual(Config.tiktokURL.scheme, "https")
-    }
-
-    func testXProfileURLHasHost() {
-        XCTAssertNotNil(Config.xProfileURL.host)
-        XCTAssertEqual(Config.xProfileURL.scheme, "https")
-    }
-
-    func testInstagramURLHasHost() {
-        XCTAssertNotNil(Config.instagramURL.host)
-        XCTAssertEqual(Config.instagramURL.scheme, "https")
-    }
-
     // MARK: - Brand / contact
 
     func testWebsiteURLHasHost() {

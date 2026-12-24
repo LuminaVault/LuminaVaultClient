@@ -303,7 +303,7 @@ struct GuidedSpotlightOverlay: View {
 
 /// An upward-pointing triangle; rotated 180° when the bubble is above the
 /// hole.
-private struct GuidedBubbleTail: Shape {
+private nonisolated struct GuidedBubbleTail: Shape {
     func path(in rect: CGRect) -> Path {
         Path { path in
             path.move(to: CGPoint(x: rect.midX, y: rect.minY))

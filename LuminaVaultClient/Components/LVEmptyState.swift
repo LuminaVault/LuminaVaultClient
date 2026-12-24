@@ -91,9 +91,9 @@ struct LVEmptyState: View {
                         .font(LVTypography.bodyEmphasis.font)
                         .padding(.horizontal, LVSpacing.xl)
                         .padding(.vertical, LVSpacing.md)
+                        .lvGlassCard(cornerRadius: LVRadius.card, intensity: 0.8)
+                        .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .lvGlassCard(cornerRadius: LVRadius.card, intensity: 0.8)
                 .lvGlowPress()
                 .foregroundStyle(palette.primary)
             }
@@ -106,9 +106,9 @@ struct LVEmptyState: View {
                                     .font(LVTypography.caption.font.weight(.medium))
                                     .padding(.horizontal, LVSpacing.base)
                                     .padding(.vertical, LVSpacing.sm)
+                                    .lvGlassCard(cornerRadius: LVRadius.lg, intensity: 0.4)
+                                    .contentShape(.rect)
                             }
-                            .buttonStyle(.plain)
-                            .lvGlassCard(cornerRadius: LVRadius.lg, intensity: 0.4)
                             .lvGlowPress()
                             .foregroundStyle(palette.textPrimary)
                         }

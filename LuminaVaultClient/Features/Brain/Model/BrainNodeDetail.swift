@@ -13,13 +13,10 @@ import Observation
 nonisolated enum BrainLoadErrors {
     static func friendly(_ error: any Error, fallback: String = "Couldn't load.") -> String {
         if let api = error as? APIError {
-            if case .rateLimited = api { return "You've hit today's limit. Try again later." }
             switch api {
             case .unauthorized: return "Session expired — sign in again."
             case .networkFailure: return "Network unavailable."
-            default:
-                if api.httpStatusCode == 429 { return "You've hit today's limit. Try again later." }
-                return api.userFacingMessage
+            default: return api.userFacingMessage
             }
         }
         let text = (error as? LocalizedError)?.errorDescription ?? ""

@@ -107,6 +107,9 @@ final class CommunityBoardViewModel {
 
     // MARK: - Profile and posting
 
+    /// True when `me` did not load: the server then gives the answer.
+    var hasProfile: Bool { me.map { $0.profile != nil } ?? true }
+
     func saveProfile(handle: String, displayName: String) async throws {
         let required = me?.termsVersionRequired ?? 1
         let profile = try await client.upsertProfile(CommunityProfileUpsertRequest(

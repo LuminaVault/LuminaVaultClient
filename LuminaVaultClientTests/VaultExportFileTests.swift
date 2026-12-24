@@ -34,6 +34,7 @@ final class VaultExportFileTests: XCTestCase {
             vaultClient: VaultHTTPClient(client: http),
             accountClient: MockAccountClient(),
             appState: AppState(),
+            clearDevice: {},
         )
 
         await vm.exportData()

@@ -70,9 +70,8 @@ struct MessageActionRow: View {
                 .frame(width: LVSize.tapTarget, height: LVSize.tapTarget)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .lvGlowPress()
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.4)
-        .lvGlowPress()
     }
 }

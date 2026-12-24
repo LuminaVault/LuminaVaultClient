@@ -11,7 +11,9 @@ import SwiftUI
 
 struct WorkspacesView: View {
     @State private var teamViewModel: TeamSpacesViewModel
-    let vm: SpacesViewModel
+    /// Kept here, as the parent builds a new one each time it redraws. Passed
+    /// through, that one replaced the loaded list with an empty one.
+    @State private var vm: SpacesViewModel
     let vaultClient: any VaultClientProtocol
     let memoryClient: any MemoryQueryClientProtocol
     let memoryDetailClient: any MemoryClientProtocol
@@ -23,7 +25,7 @@ struct WorkspacesView: View {
          activeVaultStore: ActiveVaultStore,
          currentUserIDProvider: @escaping @MainActor () -> UUID?)
     {
-        self.vm = vm
+        _vm = State(initialValue: vm)
         self.vaultClient = vaultClient
         self.memoryClient = memoryClient
         self.memoryDetailClient = memoryDetailClient
@@ -49,12 +51,14 @@ struct WorkspacesView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 TeamVaultSwitcher(viewModel: teamViewModel) {
-                    await vm.load()
+                    await vm.vaultChanged()
                 }
                 .padding(.vertical, 4)
                 Divider()
             }
-            .background(.bar)
+            // By default a background also fills the safe area above it, which
+            // here is the navigation bar: it painted over the large title.
+            .background(.bar, ignoresSafeAreaEdges: .horizontal)
         }
         .task { await teamViewModel.load() }
         .navigationTitle("Spaces")

@@ -131,7 +131,7 @@ nonisolated enum CommunityErrorMessage {
         case "terms_required":
             return "Please agree to the Community Guidelines to continue."
         case "community_profile_required":
-            return "Set up your community profile before posting."
+            return "Set up your community profile first."
         case "posting_suspended":
             return "Posting is paused on your account. Contact support if you think this is a mistake."
         case "daily_limit_reached":

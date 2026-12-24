@@ -70,6 +70,11 @@ final class TrialCountdownBannerVisibilityTests: XCTestCase {
         XCTAssertFalse(TrialCountdownBanner.shouldShow(billing: svc))
     }
 
+    func testHiddenWhileNothingIsOnSale() async {
+        let svc = await billingService(tier: .trial, inTrial: true, days: 1, enforcement: false)
+        XCTAssertFalse(TrialCountdownBanner.shouldShow(billing: svc))
+    }
+
     func testHiddenWhenBillingServiceNil() {
         // Cold launch / unauthenticated path.
         XCTAssertFalse(TrialCountdownBanner.shouldShow(billing: nil))
@@ -80,7 +85,8 @@ final class TrialCountdownBannerVisibilityTests: XCTestCase {
     private func billingService(
         tier: UserTier,
         inTrial: Bool,
-        days: Int?
+        days: Int?,
+        enforcement: Bool = true
     ) async -> BillingService {
         let client = MockBillingClient()
         client.fetchResult = .success(MeBillingResponse(
@@ -88,7 +94,7 @@ final class TrialCountdownBannerVisibilityTests: XCTestCase {
             tierOverride: nil,
             inTrial: inTrial,
             daysRemaining: days,
-            enforcementEnabled: true
+            enforcementEnabled: enforcement
         ))
         let proxy = MockPurchasesProxy()
         let svc = BillingService(client: client, purchases: proxy)

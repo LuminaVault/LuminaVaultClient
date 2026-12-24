@@ -667,7 +667,7 @@
 				DEVELOPMENT_TEAM = 84X9WYBF36;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LuminaVaultWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = LuminaVaultWidgets;
+				INFOPLIST_KEY_CFBundleDisplayName = LuminaVault;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -701,7 +701,7 @@
 				DEVELOPMENT_TEAM = 84X9WYBF36;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LuminaVaultWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = LuminaVaultWidgets;
+				INFOPLIST_KEY_CFBundleDisplayName = LuminaVault;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -735,7 +735,7 @@
 				DEVELOPMENT_TEAM = 84X9WYBF36;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LuminaVaultWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = LuminaVaultWidgets;
+				INFOPLIST_KEY_CFBundleDisplayName = LuminaVault;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -767,7 +767,7 @@
 				DEVELOPMENT_TEAM = 84X9WYBF36;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LuminaVaultShareExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = LuminaVaultShareExtension;
+				INFOPLIST_KEY_CFBundleDisplayName = LuminaVault;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -798,7 +798,7 @@
 				DEVELOPMENT_TEAM = 84X9WYBF36;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LuminaVaultShareExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = LuminaVaultShareExtension;
+				INFOPLIST_KEY_CFBundleDisplayName = LuminaVault;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -829,7 +829,7 @@
 				DEVELOPMENT_TEAM = 84X9WYBF36;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LuminaVaultShareExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = LuminaVaultShareExtension;
+				INFOPLIST_KEY_CFBundleDisplayName = LuminaVault;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

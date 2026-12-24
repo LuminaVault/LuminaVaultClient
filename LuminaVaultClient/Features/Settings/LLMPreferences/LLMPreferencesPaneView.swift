@@ -47,11 +47,16 @@ struct LLMPreferencesPaneView: View {
         Form {
             currentlyPoweringSection
 
-            routingPolicySection
-            routerProfileSection
-            routerAnalyticsSection
-            routerObjectiveSection
-            routerBudgetSection
+            if ShippedFeatures.modelRouter {
+                routingPolicySection
+                routerProfileSection
+                routerAnalyticsSection
+                routerObjectiveSection
+                routerBudgetSection
+            } else if viewModel.hasSavedBudget {
+                // A saved hard limit can refuse calls, so it must stay liftable.
+                routerBudgetSection
+            }
 
             modePickerSection
             hybridExecutionSection
@@ -61,8 +66,12 @@ struct LLMPreferencesPaneView: View {
 
             if viewModel.mode == .byok {
                 byokKeysCalloutSection
-                routingBlockedSection
-                routingAllowSection
+                // Someone who already set limits must be able to lift them.
+                if ShippedFeatures.modelRouter || !viewModel.blockedProviders.isEmpty
+                    || !viewModel.allowedProviders.isEmpty {
+                    routingBlockedSection
+                    routingAllowSection
+                }
                 manageKeysSection
             }
 
@@ -76,7 +85,7 @@ struct LLMPreferencesPaneView: View {
                 }
             }
         }
-        .navigationTitle("Model Router")
+        .navigationTitle("Intelligence")
         .navigationBarTitleDisplayMode(.inline)
         // The fallback chain declares `.onMove`, which is only reachable in
         // edit mode. Without this button the reorder affordance shipped but
@@ -219,7 +228,7 @@ struct LLMPreferencesPaneView: View {
             VStack(alignment: .leading, spacing: LVSpacing.sm) {
                 Text("Bring your own keys")
                     .font(.headline)
-                Text("Auto (Smart) requires an OpenRouter key — one key unlocks the whole catalog, cheap through frontier. Other providers always use the exact model you pin.")
+                Text("Use an Anthropic, OpenAI or Google Gemini key. Requests go to that provider, with the model you pick.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text("Without a key, chat is blocked until you add one or switch to Managed.")
@@ -399,7 +408,7 @@ struct LLMPreferencesPaneView: View {
     private var modePickerFooter: String {
         switch viewModel.mode {
         case .managed:
-            return "LuminaVault funds the server-selected model for chat, query, and knowledge compilation."
+            return "Runs on Claude, by Anthropic. LuminaVault pays for it, so there is no key to add."
         case .byok:
             return "Routes traffic through your own provider keys. Manage them below."
         }
@@ -426,7 +435,7 @@ struct LLMPreferencesPaneView: View {
                 get: { viewModel.primaryProvider },
                 set: { viewModel.selectProvider($0) }
             )) {
-                ForEach(ProviderID.allCases, id: \.self) { provider in
+                ForEach(ProviderID.choices(keeping: [viewModel.primaryProvider]), id: \.self) { provider in
                     Text(ProvidersPaneViewModel.displayName(for: provider)).tag(provider)
                 }
             }

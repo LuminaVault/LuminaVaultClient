@@ -75,16 +75,10 @@ struct ChatPreviewPane: View {
             VStack(alignment: .leading, spacing: LVSpacing.sm) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(palette.textPrimary)
                 // Artifacts are harvested references, not stored bytes, so the
-                // image may be gone from wherever Hermes put it.
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case let .success(image): image.resizable().scaledToFit()
-                    case .failure: Text("This image is no longer available.").foregroundStyle(palette.textSecondary)
-                    default: ProgressView()
-                    }
-                }
-                .clipShape(.rect(cornerRadius: LVRadius.md))
-                .accessibilityLabel(title)
+                // image may be gone from wherever Hermes put it. Opening the
+                // preview does not ask that place for it; a tap does.
+                TapToLoadImage(url: url, title: title, minHeight: 120)
+                    .clipShape(.rect(cornerRadius: LVRadius.md))
                 openLink(url)
             }
 

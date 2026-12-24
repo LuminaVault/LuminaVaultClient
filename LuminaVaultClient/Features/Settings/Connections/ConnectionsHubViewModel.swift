@@ -24,11 +24,40 @@ final class ConnectionsHubViewModel {
 
         do {
             let summary = try await client.summary()
-            connections = summary.connections
+            connections = Self.visible(summary.connections)
             checkedAt = summary.checkedAt
-            events = try await client.events(limit: 20).events
+            events = try await Self.visible(client.events(limit: 20).events)
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    /// The connections worth listing. The server reports every one it knows,
+    /// including a managed Hermes it always calls connected and the gateways
+    /// and providers this app does not offer. Something the user did set up stays.
+    static func visible(_ connections: [ConnectionSummaryDTO]) -> [ConnectionSummaryDTO] {
+        connections.filter { connection in
+            let unset = connection.health == .needsSetup
+            switch connection.kind {
+            case .hermesServer: return ShippedFeatures.bringYourOwnHermes
+            case .hermesGateway: return ShippedFeatures.messagingGateways
+            case .llmProvider:
+                guard let provider = connection.providerID else { return true }
+                return !unset || ProviderID.offered.contains(provider)
+            case .nous, .linkedAccount: return ShippedFeatures.subscriptionLinking || !unset
+            case .calendar, .plugin, .server: return true
+            }
+        }
+    }
+
+    /// Leaves out events about the kinds of connection this app does not offer.
+    static func visible(_ events: [ConnectionDiagnosticEventDTO]) -> [ConnectionDiagnosticEventDTO] {
+        events.filter { event in
+            switch event.kind {
+            case .hermesServer: ShippedFeatures.bringYourOwnHermes
+            case .hermesGateway: ShippedFeatures.messagingGateways
+            case .llmProvider, .nous, .linkedAccount, .calendar, .plugin, .server: true
+            }
         }
     }
 

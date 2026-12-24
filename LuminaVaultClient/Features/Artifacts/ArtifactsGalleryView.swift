@@ -102,17 +102,9 @@ struct ArtifactsGalleryView: View {
 
     @ViewBuilder
     private func artifactImage(_ artifact: HermesArtifactDTO) -> some View {
-        if let url = URL(string: artifact.href), url.scheme == "http" || url.scheme == "https" {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case let .success(image):
-                    image.resizable().scaledToFill()
-                default:
-                    palette.surface
-                }
-            }
-            .frame(minHeight: 108)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+        if let url = URL(string: artifact.href), TapToLoadImageModel.canLoad(url) {
+            TapToLoadImage(url: url, title: artifact.label, contentMode: .fill, minHeight: 108)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
         } else {
             RoundedRectangle(cornerRadius: 10)
                 .fill(palette.surface)

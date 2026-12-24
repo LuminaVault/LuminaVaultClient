@@ -14,6 +14,7 @@ struct CommunityBoardView: View {
     @State private var confirming: CommunityPendingConfirmation?
     @State private var openThread: CommunityThreadRoute?
     @State private var composeAfterProfile = false
+    @State private var gate = CommunityModerationGate()
 
     init(vm: CommunityBoardViewModel) {
         _vm = State(initialValue: vm)
@@ -38,11 +39,13 @@ struct CommunityBoardView: View {
                         client: vm.client,
                         canReply: vm.composeAccess == .allowed
                     ),
+                    hasProfile: { vm.hasProfile },
+                    saveProfile: { try await vm.saveProfile(handle: $0, displayName: $1) },
                     onBlocked: { vm.removeAuthor($0) },
                     onDeleted: { vm.removePost($0) }
                 )
             }
-            .sheet(item: $sheet, onDismiss: presentComposerIfReady) { sheet in
+            .sheet(item: $sheet, onDismiss: continueAfterProfile) { sheet in
                 switch sheet {
                 case .compose:
                     CommunityComposerSheet { title, body in
@@ -132,8 +135,8 @@ struct CommunityBoardView: View {
                     .contextMenu {
                         CommunityPostActions(
                             post: post,
-                            onReport: { reporting = $0 },
-                            onBlock: { confirming = .block($0) },
+                            onReport: { moderate(.report($0)) },
+                            onBlock: { moderate(.block($0)) },
                             onDelete: { confirming = .delete($0) }
                         )
                     }
@@ -219,7 +222,23 @@ struct CommunityBoardView: View {
         }
     }
 
-    private func presentComposerIfReady() {
+    private func moderate(_ action: CommunityModerationAction) {
+        if let ready = gate.request(action, hasProfile: vm.hasProfile) {
+            present(ready)
+        } else {
+            sheet = .profile
+        }
+    }
+
+    private func present(_ action: CommunityModerationAction) {
+        switch action {
+        case .report(let post): reporting = post
+        case .block(let post): confirming = .block(post)
+        }
+    }
+
+    private func continueAfterProfile() {
+        if let action = gate.resume(hasProfile: vm.hasProfile) { present(action) }
         guard composeAfterProfile else { return }
         composeAfterProfile = false
         if vm.composeAccess == .allowed { sheet = .compose }

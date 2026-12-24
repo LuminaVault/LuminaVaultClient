@@ -30,13 +30,15 @@ struct SubscriptionView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle("Subscription")
+        .navigationTitle(BillingService.sellsPlans(appState.billingService) ? "Subscription" : "Usage")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: appState.billingService === nil ? "none" : "live") {
             if viewModel == nil {
                 viewModel = SubscriptionViewModel(billing: appState.billingService)
             }
-            if usageViewModel == nil, appState.billingService != nil {
+            // Not tied to the billing service: that exists only after a fresh
+            // sign-in, and usage is there on every launch.
+            if usageViewModel == nil {
                 let usage = UsageMetricsViewModel(client: appState.makeBillingClient())
                 usageViewModel = usage
                 await usage.refresh()
@@ -47,10 +49,12 @@ struct SubscriptionView: View {
     @ViewBuilder
     private func content(viewModel: SubscriptionViewModel) -> some View {
         List {
-            Section("Current plan") {
-                tierBadgeRow(viewModel: viewModel)
-                if viewModel.inTrial, let days = viewModel.daysRemaining {
-                    trialCountdownRow(days: days)
+            if viewModel.sellsPlans {
+                Section("Current plan") {
+                    tierBadgeRow(viewModel: viewModel)
+                    if viewModel.inTrial, let days = viewModel.daysRemaining {
+                        trialCountdownRow(days: days)
+                    }
                 }
             }
 
@@ -94,35 +98,37 @@ struct SubscriptionView: View {
                 }
             }
 
-            Section("Manage") {
-                // HER-211 — StoreKit-native manage UI. Inline sheet
-                // (no app-switch). Visible when the user has any
-                // existing subscription history; surfaced unconditionally
-                // here per Apple HIG §3.1.2 review checklist (the sheet
-                // itself renders an "All subscriptions" empty state when
-                // there's nothing to manage).
-                Button {
-                    viewModel.tapManageSubscription()
-                } label: {
-                    Label("Manage Subscription", systemImage: "creditcard.and.123")
-                }
-                .manageSubscriptionsSheet(isPresented: Binding(
-                    get: { viewModel.isManageSubscriptionsPresented },
-                    set: { viewModel.isManageSubscriptionsPresented = $0 }
-                ))
+            if viewModel.sellsPlans {
+                Section("Manage") {
+                    // HER-211 — StoreKit-native manage UI. Inline sheet
+                    // (no app-switch). Visible when the user has any
+                    // existing subscription history; surfaced unconditionally
+                    // here per Apple HIG §3.1.2 review checklist (the sheet
+                    // itself renders an "All subscriptions" empty state when
+                    // there's nothing to manage).
+                    Button {
+                        viewModel.tapManageSubscription()
+                    } label: {
+                        Label("Manage Subscription", systemImage: "creditcard.and.123")
+                    }
+                    .manageSubscriptionsSheet(isPresented: Binding(
+                        get: { viewModel.isManageSubscriptionsPresented },
+                        set: { viewModel.isManageSubscriptionsPresented = $0 }
+                    ))
 
-                Button {
-                    Task { await viewModel.restorePurchases() }
-                } label: {
-                    HStack {
-                        Label("Restore Purchases", systemImage: "arrow.clockwise.circle")
-                        Spacer()
-                        if viewModel.isRestoreInFlight {
-                            ProgressView()
+                    Button {
+                        Task { await viewModel.restorePurchases() }
+                    } label: {
+                        HStack {
+                            Label("Restore Purchases", systemImage: "arrow.clockwise.circle")
+                            Spacer()
+                            if viewModel.isRestoreInFlight {
+                                ProgressView()
+                            }
                         }
                     }
+                    .disabled(viewModel.isRestoreInFlight)
                 }
-                .disabled(viewModel.isRestoreInFlight)
             }
 
             Section("Legal") {

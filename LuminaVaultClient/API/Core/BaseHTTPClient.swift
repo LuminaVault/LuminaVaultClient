@@ -157,13 +157,8 @@ final class BaseHTTPClient: Sendable {
                 // and copy naming both ways out — and this branch used to
                 // discard the body unread, so the UI rendered the generic
                 // "You've hit today's limit. Try again later." and offered
-                // neither. A plain rate limit carries no envelope and still
-                // takes the old path.
-                if StructuredAPIError.parse(from: data) != nil {
-                    throw APIError.httpError(statusCode: 429, data: data)
-                }
-                let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
-                throw APIError.rateLimited(retryAfter: retryAfter)
+                // neither.
+                throw APIError.tooManyRequests(data: data, retryAfterHeader: http.value(forHTTPHeaderField: "Retry-After"))
             }
             guard (200..<300).contains(http.statusCode) else {
                 await report(.httpStatus(
@@ -347,18 +342,19 @@ final class BaseHTTPClient: Sendable {
         path: String,
         method: HTTPMethod = .get,
         requiresAuth: Bool = true,
-        presentsPaywallOn402: Bool = true
+        presentsPaywallOn402: Bool = true,
+        expectsNotFound: Bool = false
     ) async throws -> (Data, String) {
         do {
             return try await fetchBytesOnce(
                 path: path, method: method, requiresAuth: requiresAuth,
-                presentsPaywallOn402: presentsPaywallOn402
+                presentsPaywallOn402: presentsPaywallOn402, expectsNotFound: expectsNotFound
             )
         } catch APIError.unauthorized where requiresAuth && refreshHandler != nil {
             try await performRefreshOrSignOut()
             return try await fetchBytesOnce(
                 path: path, method: method, requiresAuth: requiresAuth,
-                presentsPaywallOn402: presentsPaywallOn402
+                presentsPaywallOn402: presentsPaywallOn402, expectsNotFound: expectsNotFound
             )
         }
     }
@@ -367,7 +363,8 @@ final class BaseHTTPClient: Sendable {
         path: String,
         method: HTTPMethod,
         requiresAuth: Bool,
-        presentsPaywallOn402: Bool
+        presentsPaywallOn402: Bool,
+        expectsNotFound: Bool
     ) async throws -> (Data, String) {
         guard let url = URL(string: path, relativeTo: baseURL) else {
             throw APIError.invalidURL
@@ -407,7 +404,19 @@ final class BaseHTTPClient: Sendable {
                 }
                 throw APIError.paymentRequired(paywallID: hints?.paywallID, requiredTier: hints?.requiredTier)
             }
+            // A rate limit says how long to wait, and a caller loading many
+            // files (a note's images) waits and tries again.
+            if http.statusCode == 429 {
+                throw APIError.tooManyRequests(data: data, retryAfterHeader: http.value(forHTTPHeaderField: "Retry-After"))
+            }
             guard (200..<300).contains(http.statusCode) else {
+                // A caller looking for a file in more than one place (a
+                // note's image) expects a 404. It is not a failure, and the
+                // report would write a vault path into the crash breadcrumbs
+                // for every miss.
+                if http.statusCode == 404, expectsNotFound {
+                    throw APIError.httpError(statusCode: 404, data: data)
+                }
                 await report(.httpStatus(method: method.rawValue, path: path, statusCode: http.statusCode, data: data))
                 throw APIError.httpError(statusCode: http.statusCode, data: data)
             }
@@ -472,11 +481,10 @@ final class BaseHTTPClient: Sendable {
                             // was the one guaranteed never to see it.
                             var trailing = Data()
                             for try await byte in bytes { trailing.append(byte) }
-                            if StructuredAPIError.parse(from: trailing) != nil {
-                                throw APIError.httpError(statusCode: 429, data: trailing)
-                            }
-                            let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
-                            throw APIError.rateLimited(retryAfter: retryAfter)
+                            throw APIError.tooManyRequests(
+                                data: trailing,
+                                retryAfterHeader: http.value(forHTTPHeaderField: "Retry-After")
+                            )
                         }
                         guard (200..<300).contains(http.statusCode) else {
                             var trailing = Data()

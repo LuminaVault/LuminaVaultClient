@@ -59,7 +59,7 @@ nonisolated enum Config {
 
     /// HER-188 — App Review-required legal links surfaced from the
     /// Settings Subscription pane and (transitively) the paywall.
-    /// Defaults point at production luminavault.com but can be overridden
+    /// Defaults point at production luminavault.fyi but can be overridden
     /// per-environment via Info.plist keys `LV_TERMS_URL` / `LV_PRIVACY_URL`.
     static var termsOfServiceURL: URL {
         URL(string: infoString("LV_TERMS_URL") ?? "https://luminavault.fyi/terms")!
@@ -69,21 +69,6 @@ nonisolated enum Config {
         URL(string: infoString("LV_PRIVACY_URL") ?? "https://luminavault.fyi/privacy")!
     }
 
-    /// HER-298 — social handles surfaced from Settings → About. Placeholder
-    /// `@luminavault` defaults until real accounts are claimed; each is
-    /// Info.plist-overridable so staging vs prod can point elsewhere.
-    static var tiktokURL: URL {
-        URL(string: infoString("LV_TIKTOK_URL") ?? "https://www.tiktok.com/@luminavault")!
-    }
-
-    static var xProfileURL: URL {
-        URL(string: infoString("LV_X_PROFILE_URL") ?? "https://x.com/luminavault")!
-    }
-
-    static var instagramURL: URL {
-        URL(string: infoString("LV_INSTAGRAM_URL") ?? "https://instagram.com/luminavault")!
-    }
-
     /// HER-298 — brand + support links surfaced from Settings → About.
     static var websiteURL: URL {
         URL(string: infoString("LV_WEBSITE_URL") ?? "https://luminavault.fyi")!
@@ -91,6 +76,20 @@ nonisolated enum Config {
 
     static var supportEmail: String {
         infoString("LV_SUPPORT_EMAIL") ?? "fernando@facorreia.com"
+    }
+
+    /// Whether the service can send email. Production has no provider
+    /// (`EMAIL_KIND` is `logging`), so nothing it "sends" arrives. Turn this on
+    /// together with a provider: it brings back the email code, the password
+    /// reset and team invitations.
+    static let sendsEmail = false
+
+    /// The same for text messages (`SMS_KIND`): brings back phone sign-in.
+    static let sendsTexts = false
+
+    /// Opens a message to support for someone who forgot their password.
+    static var passwordHelpURL: URL? {
+        URL(string: "mailto:\(supportEmail)?subject=Reset%20my%20LuminaVault%20password")
     }
 
     /// Invite to the LuminaVault channel of the Discord server, surfaced from
