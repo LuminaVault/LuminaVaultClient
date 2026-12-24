@@ -80,6 +80,8 @@ struct CaptureReviewSheet: View {
                 Button("Discard", role: .destructive) { Task { await store.discard(row) } }
             }
             .lvFont(.caption)
+            // One List row: with the automatic style, either tap would fire both.
+            .buttonStyle(.borderless)
         }
         .padding(.vertical, LVSpacing.xs)
         .listRowBackground(Color.clear)

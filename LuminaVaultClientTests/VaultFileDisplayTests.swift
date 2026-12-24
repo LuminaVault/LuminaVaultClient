@@ -92,6 +92,12 @@ final class VaultFileDisplayTests: XCTestCase {
         XCTAssertEqual(VaultFileDisplay.title(for: subject), "Note")
     }
 
+    func testServerTitleThatIsTheCaptureIDIsIgnored() {
+        let id = "38C316EC-6DDD-40C4-893E-CD689275C49B"
+        let subject = file(path: "\(id).md", metadata: VaultNoteMetadataDTO(title: id))
+        XCTAssertEqual(VaultFileDisplay.title(for: subject), "Note")
+    }
+
     func testTitleStripsStampSuffixAndExtension() {
         let subject = file(path: "notes/2026-09-14-161709-quarterly-plan-00e2c497.md")
         XCTAssertEqual(VaultFileDisplay.title(for: subject), "Quarterly plan")

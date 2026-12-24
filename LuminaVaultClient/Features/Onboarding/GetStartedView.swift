@@ -37,7 +37,7 @@ struct GetStartedView: View {
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text("Your memories, illuminated. Let Lumina remember everything for you — privately, on your own server.")
+                    Text("Your memories, illuminated. Let Lumina remember everything for you, in your own private vault.")
                         .lvFont(.body)
                         .foregroundStyle(palette.textSecondary)
                         .multilineTextAlignment(.center)

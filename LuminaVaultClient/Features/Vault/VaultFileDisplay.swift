@@ -23,7 +23,9 @@ enum VaultFileDisplay {
         locale: Locale = .autoupdatingCurrent,
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> String {
-        if let title = file.metadata?.title, !title.isEmpty {
+        // The server titles an untitled text capture after its filename, which
+        // is the capture's id.
+        if let title = file.metadata?.title, !title.isEmpty, !isBareUUID(title) {
             return title
         }
 

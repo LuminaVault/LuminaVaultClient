@@ -78,9 +78,7 @@ struct MarkdownReaderView: View {
     }
 
     private var displayTitle: String {
-        let t = file.metadata?.title?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let t, !t.isEmpty { return t }
-        return (file.path as NSString).lastPathComponent
+        VaultFileDisplay.title(for: file)
     }
 
     var body: some View {
