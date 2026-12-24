@@ -142,22 +142,31 @@ nonisolated final class BrainGraph2DSnapshotTests: XCTestCase {
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
 
-        // Poll until the layout has drawn the graph, rather than sleeping a
-        // fixed time: a fresh 25-point graph settles in about a second.
         func capture() -> UIImage {
             UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
                 window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
             }
         }
-        let deadline = Date.now.addingTimeInterval(15)
+        // Poll until the layout has drawn the graph, rather than sleeping a
+        // fixed time: a fresh 25-point graph settles in about a second.
+        //
+        // The budget is a number of polls, not a deadline. On CI the 3D suite
+        // can leave RealityKit building a shader on the main thread for 17 s
+        // just as this starts; a 15 s deadline ran out in that one stall,
+        // before the canvas had been given a turn.
+        let clock = ContinuousClock()
+        let started = clock.now
+        var polls = 0
         var image = capture()
-        while try distinctColours(image) <= 4, Date.now < deadline {
+        while try distinctColours(image) <= 4, polls < 150 {
+            polls += 1
             try await Task.sleep(for: .milliseconds(100))
             image = capture()
         }
+        let drawnAfter = "\(polls) polls, \(clock.now - started)"
         // Then until it is at rest: two captures alike.
         var previous = image.pngData()
-        while Date.now < deadline {
+        for _ in 0 ..< 75 {
             try await Task.sleep(for: .milliseconds(200))
             image = capture()
             let now = image.pngData()
@@ -167,7 +176,7 @@ nonisolated final class BrainGraph2DSnapshotTests: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["BRAIN_CANVAS_SHOTS"], let png = image.pngData() {
             try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("live-small-dark.png"))
         }
-        XCTAssertGreaterThan(try distinctColours(image), 4, "the live canvas drew points")
+        XCTAssertGreaterThan(try distinctColours(image), 4, "the live canvas drew points (first wait: \(drawnAfter))")
     }
 
     @MainActor
