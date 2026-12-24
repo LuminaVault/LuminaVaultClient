@@ -52,13 +52,6 @@ struct FunnelSampleCapture: Identifiable, Sendable, Equatable {
         ),
         .init(
             id: UUID(),
-            title: "Slack — launch date thread",
-            preview: "Decision: ship on Thursday. Reasoning: the docs are ready and support is fully staffed that day.",
-            source: .hermesGateways,
-            emoji: "💬"
-        ),
-        .init(
-            id: UUID(),
             title: "Quick note — what I learned this week",
             preview: "Three patterns: morning focus, evening review, mid-day walk = my best output days.",
             source: .manualNotes,
