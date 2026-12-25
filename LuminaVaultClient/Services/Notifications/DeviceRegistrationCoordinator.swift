@@ -108,12 +108,15 @@ final class DeviceRegistrationCoordinator: TokenObserver {
     /// the keychain is wiped so the DELETE request can still authenticate.
     /// Clears local persistence regardless of HTTP outcome so a stale
     /// token can't be replayed on next sign-in.
+    ///
+    /// The token is forgotten before the call, not after it. A 401 here
+    /// (deleted account, revoked session) makes the HTTP client sign out
+    /// again, which calls this method while the first call is still waiting.
+    /// With the token still stored, that repeated without end.
     func unregisterCurrentToken() async {
         guard let tokenHex = lastRegisteredTokenHex else { return }
-        defer {
-            defaults.removeObject(forKey: Self.storageKey)
-            defaults.removeObject(forKey: Self.bundleIDStorageKey)
-        }
+        defaults.removeObject(forKey: Self.storageKey)
+        defaults.removeObject(forKey: Self.bundleIDStorageKey)
         do {
             try await client.unregister(token: tokenHex)
             log.info("device.unregister.ok")

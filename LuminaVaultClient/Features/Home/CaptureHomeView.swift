@@ -79,7 +79,12 @@ struct CaptureHomeView: View {
                     recordingElapsed: vm.recorder.elapsed,
                     spaces: vm.availableSpaces ?? [],
                     selectedSpaceID: $vm.selectedSpaceID,
-                    onSubmit: { Task { await vm.submit() } },
+                    onSubmit: {
+                        // Left open, the keyboard covers the tab bar and Home
+                        // offers no other way to close it.
+                        composerFocused = false
+                        Task { await vm.submit() }
+                    },
                     onVoice: { Task { await vm.toggleRecording() } },
                     onCancelRecording: { vm.cancelRecording() },
                     onPhotos: { present(.photo) },
@@ -203,6 +208,7 @@ struct CaptureHomeView: View {
                 )
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .listStyle(.insetGrouped)
         .lvListCanvas()
         .navigationTitle("Home")
