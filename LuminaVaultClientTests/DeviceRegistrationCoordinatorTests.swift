@@ -140,6 +140,28 @@ final class DeviceRegistrationCoordinatorTests: XCTestCase {
         XCTAssertNil(coord.lastRegisteredTokenHex)
     }
 
+    /// After an account is deleted the server answers 401, and the HTTP client
+    /// reports that by signing out again, which lands back here before the
+    /// first call has returned. The second pass must find nothing to remove.
+    @MainActor
+    func testUnregisterDoesNotRepeatWhenAFailedCallSignsOutAgain() async {
+        struct Unauthorized: Error {}
+        let mock = MockDeviceClient()
+        let coord = DeviceRegistrationCoordinator(client: mock, defaults: defaults)
+        await coord.register(tokenHex: "deadbeef")
+        mock.unregisterError = Unauthorized()
+        mock.onUnregister = { [weak mock] in
+            // Stops the test from recursing forever if the bug comes back.
+            guard let mock, mock.unregisterCalls.count < 5 else { return }
+            await coord.unregisterCurrentToken()
+        }
+
+        await coord.unregisterCurrentToken()
+
+        XCTAssertEqual(mock.unregisterCalls, ["deadbeef"])
+        XCTAssertNil(coord.lastRegisteredTokenHex)
+    }
+
     @MainActor
     func testRegisterIgnoresEmptyToken() async {
         let mock = MockDeviceClient()
@@ -159,6 +181,7 @@ private final class MockDeviceClient: DeviceClientProtocol, @unchecked Sendable 
     var unregisterCalls: [String] = []
     var registerError: Error?
     var unregisterError: Error?
+    var onUnregister: (@MainActor () async -> Void)?
 
     func register(_ body: DeviceRegistrationRequest) async throws -> DeviceRegistrationResponse {
         registerCalls.append(body)
@@ -168,6 +191,7 @@ private final class MockDeviceClient: DeviceClientProtocol, @unchecked Sendable 
 
     func unregister(token: String) async throws {
         unregisterCalls.append(token)
+        await onUnregister?()
         if let err = unregisterError { throw err }
     }
 }
