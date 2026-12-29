@@ -296,6 +296,10 @@ final class ChatViewModel {
     var hybridLocalFallbackEnabled = true
     var hybridCloudFallbackEnabled = true
     var syncLocalConversations = true
+    /// Reads the choices saved in Settings. Asked again for every turn,
+    /// because this chat can outlive a change made there.
+    @ObservationIgnored var savedHybridSettings: (() -> HybridChatSettings)?
+    private var isPrivate: Bool { hybridProfile == .private }
     private(set) var executionLabel: String?
 
     /// Chat preferences (server-backed `autoExpandThinking`/`sendOnReturn` +
@@ -645,6 +649,7 @@ final class ChatViewModel {
         let trimmed = composer.trimmingCharacters(in: .whitespacesAndNewlines)
         let references = stagedReferences
         guard !trimmed.isEmpty || !references.isEmpty, !isStreaming, phase != .starting else { return }
+        applySavedHybridSettings()
 
         // Edit-and-resend: the transcript is trimmed back to the turn being
         // edited only now, at send time, so abandoning an edit leaves the
@@ -696,7 +701,7 @@ final class ChatViewModel {
         // background; never blocks the chat stream.
         jobProposal = nil
         jobProposalAnchorID = nil
-        let allowsCloudSideEffects = !(transport == .hybrid && hybridProfile == .private)
+        let allowsCloudSideEffects = !isPrivate
         if allowsCloudSideEffects, jobsClient != nil, !trimmed.isEmpty {
             let probe = trimmed
             Task { [weak self] in await self?.detectJob(probe) }
@@ -923,6 +928,7 @@ final class ChatViewModel {
     /// send pipeline — no duplicate user message is appended.
     func retryLast() {
         guard let content = lastSentContent, !isStreaming, phase != .starting else { return }
+        applySavedHybridSettings()
         fallbackNotice = nil
         routingEvent = nil
         routeUsage = nil
@@ -936,6 +942,7 @@ final class ChatViewModel {
     /// Whether the live turn can be re-run on a stronger forced model.
     var canEscalateToStrongerModel: Bool {
         lastSentContent != nil
+            && !isPrivate
             && !isStreaming
             && phase != .starting
             && routingEvent != nil
@@ -945,6 +952,7 @@ final class ChatViewModel {
     /// Opens a fresh conversation locked to a max-tier model and resends the
     /// last user turn — the server-side "Ask another model" force-route path.
     func escalateToStrongerModel() {
+        applySavedHybridSettings()
         guard let content = lastSentContent, canEscalateToStrongerModel else { return }
         fallbackNotice = nil
         routingEvent = nil
@@ -1082,11 +1090,20 @@ final class ChatViewModel {
         send()
     }
 
+    private func applySavedHybridSettings() {
+        guard let saved = savedHybridSettings?() else { return }
+        hybridProfile = saved.profile
+        hybridLocalFallbackEnabled = saved.localFallbackEnabled
+        hybridCloudFallbackEnabled = saved.cloudFallbackEnabled
+        syncLocalConversations = saved.syncLocalConversations
+    }
+
     private func runSend(content: String) async {
         log.info(
             "send transport=\(self.transport.rawValue, privacy: .public) multiModel=\(self.multiModelEnabled) conversation=\(self.conversationID?.uuidString ?? "new", privacy: .public)"
         )
-        switch transport {
+        // Private outranks the transport: the other two always use the server.
+        switch isPrivate ? .hybrid : transport {
         case .memoryGrounded: await runMemoryGroundedSend(content: content)
         case .fresh: await runFreshSend(content: content)
         case .hybrid: await runHybridSend(content: content)
@@ -1422,7 +1439,6 @@ final class ChatViewModel {
         guard let snapshot else { return false }
         conversationID = snapshot.id
         messages = snapshot.messages
-        transport = snapshot.transport
         lastReadMessageID = snapshot.lastReadMessageID
         return true
     }
@@ -1487,7 +1503,6 @@ final class ChatViewModel {
                 )
             }
             lastReadMessageID = cached?.lastReadMessageID
-            transport = .memoryGrounded
             phase = .idle
             schedulePersist()
             // Chips the local cache could not supply are hydrated from the

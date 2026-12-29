@@ -2,6 +2,23 @@ import Foundation
 import LuminaVaultShared
 import Observation
 
+/// The saved choices that decide where a chat turn is answered.
+struct HybridChatSettings: Equatable, Sendable {
+    var profile: HybridExecutionProfile
+    var localFallbackEnabled: Bool
+    var cloudFallbackEnabled: Bool
+    var syncLocalConversations: Bool
+
+    static func saved(in defaults: UserDefaults = .standard) -> HybridChatSettings {
+        HybridChatSettings(
+            profile: HybridExecutionProfile(rawValue: defaults.string(forKey: "hybrid.profile") ?? "") ?? .balanced,
+            localFallbackEnabled: defaults.object(forKey: "hybrid.localFallbackEnabled") as? Bool ?? true,
+            cloudFallbackEnabled: defaults.object(forKey: "hybrid.cloudFallbackEnabled") as? Bool ?? true,
+            syncLocalConversations: defaults.object(forKey: "hybrid.syncLocalConversations") as? Bool ?? true
+        )
+    }
+}
+
 @Observable
 @MainActor
 final class HybridExecutionSettingsStore {
@@ -18,15 +35,16 @@ final class HybridExecutionSettingsStore {
     var isTestingConnection = false
 
     init(defaults: UserDefaults = .standard, keychain: KeychainService = .shared) {
-        profile = HybridExecutionProfile(rawValue: defaults.string(forKey: "hybrid.profile") ?? "") ?? .balanced
+        let saved = HybridChatSettings.saved(in: defaults)
+        profile = saved.profile
         endpointKind = LocalEndpointKind(rawValue: defaults.string(forKey: "hybrid.endpointKind") ?? "") ?? .ollama
         endpointURL = defaults.string(forKey: "hybrid.endpointURL") ?? "http://127.0.0.1:11434"
         model = defaults.string(forKey: "hybrid.model") ?? "qwen3:0.6b"
         apiKey = keychain.localEndpointAPIKey ?? ""
         useAppleOnDeviceModel = defaults.bool(forKey: "hybrid.useAppleOnDeviceModel")
-        localFallbackEnabled = defaults.object(forKey: "hybrid.localFallbackEnabled") as? Bool ?? true
-        cloudFallbackEnabled = defaults.object(forKey: "hybrid.cloudFallbackEnabled") as? Bool ?? true
-        syncLocalConversations = defaults.object(forKey: "hybrid.syncLocalConversations") as? Bool ?? true
+        localFallbackEnabled = saved.localFallbackEnabled
+        cloudFallbackEnabled = saved.cloudFallbackEnabled
+        syncLocalConversations = saved.syncLocalConversations
     }
 
     var configuration: LocalEndpointConfiguration? {
