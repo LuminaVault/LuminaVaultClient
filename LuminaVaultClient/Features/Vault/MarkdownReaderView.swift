@@ -104,6 +104,7 @@ struct MarkdownReaderView: View {
         .navigationBarTitleDisplayMode(.inline)
         // Also turns off the back swipe, which cannot stop to ask.
         .navigationBarBackButtonHidden(isEditing)
+        .interactiveDismissDisabled(isEditing)
         .toolbar { toolbarContent }
         .alert("Discard your changes?", isPresented: $showDiscardConfirm) {
             Button("Discard", role: .destructive) { isEditing = false }
@@ -519,12 +520,19 @@ struct MarkdownReaderView: View {
     }
 
     /// The title, tags and to-do state now on the server. Edit waits for them,
-    /// because a save sends them all back. When they cannot be read, the ones
-    /// at hand are used. Leaves an open draft alone.
+    /// because a save sends them all back. When they cannot be read within a
+    /// few seconds, the ones at hand are used. Leaves an open draft alone.
     private func loadDetails() async {
         guard isEditable, !isEditing else { return }
         detailsSettled = false
+        let giveUp = Task {
+            try await Task.sleep(for: .seconds(5))
+            detailsSettled = true
+        }
+        defer { giveUp.cancel() }
         let found = try? await vaultClient.listFiles(spaceSlug: nil, q: file.path, before: nil, after: nil, limit: 20)
+        // Too late: an edit may have started, or saved, since.
+        guard !detailsSettled else { return }
         if let latest = found?.files.first(where: { $0.path == file.path }) { details = latest }
         detailsSettled = true
     }
