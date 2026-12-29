@@ -890,10 +890,7 @@ struct MainTabView: View {
         }
         viewModel.assistantActions.onAppChange = { appState.assistantChanged($0) }
         viewModel.assistantActions.onOpenScreen = { open($0) }
-        viewModel.hybridProfile = settings.profile
-        viewModel.hybridLocalFallbackEnabled = settings.localFallbackEnabled
-        viewModel.hybridCloudFallbackEnabled = settings.cloudFallbackEnabled
-        viewModel.syncLocalConversations = settings.syncLocalConversations
+        viewModel.savedHybridSettings = { HybridChatSettings.saved() }
         viewModel.transport = .hybrid
         return viewModel
     }
