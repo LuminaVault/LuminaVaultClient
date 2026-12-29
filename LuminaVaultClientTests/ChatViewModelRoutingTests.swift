@@ -3,9 +3,9 @@
 // Where a turn is answered follows the execution profile chosen in Settings,
 // however the chat was opened: new, loaded from the inbox, or restored from
 // this device's copy.
-@testable import LuminaVaultClient
 import LuminaVaultShared
 import XCTest
+@testable import LuminaVaultClient
 
 @MainActor
 final class ChatViewModelRoutingTests: XCTestCase {
@@ -47,7 +47,7 @@ final class ChatViewModelRoutingTests: XCTestCase {
             try await store.save(.init(
                 id: id, transport: saved,
                 messages: [.init(role: .user, content: "earlier"), .init(role: .assistant, content: "answer")],
-                updatedAt: Date()
+                updatedAt: Date(),
             ))
             let vm = makeChat(.private, store: store)
             let restored = await vm.restore(conversationID: id)
@@ -62,9 +62,9 @@ final class ChatViewModelRoutingTests: XCTestCase {
         await vm.loadConversation(id: UUID())
         try await sendAndWait(vm, "first")
 
-        vm.regenerate(try XCTUnwrap(vm.messages.last))
+        try vm.regenerate(XCTUnwrap(vm.messages.last))
         try await waitForAnswer(vm)
-        vm.beginEdit(try XCTUnwrap(vm.messages.last { $0.role == .user }))
+        try vm.beginEdit(XCTUnwrap(vm.messages.last { $0.role == .user }))
         try await sendAndWait(vm, "second")
         vm.retryLast()
         try await waitForAnswer(vm)
@@ -124,7 +124,7 @@ final class ChatViewModelRoutingTests: XCTestCase {
 
     /// Set up the way `MainTabView.makeChatViewModel` does it.
     private func makeChat(
-        _ profile: HybridExecutionProfile, store: ChatHistoryStore? = nil, localModel: Bool = true
+        _ profile: HybridExecutionProfile, store: ChatHistoryStore? = nil, localModel: Bool = true,
     ) -> ChatViewModel {
         let vm = ChatViewModel(
             conversationsClient: server,
@@ -133,7 +133,7 @@ final class ChatViewModelRoutingTests: XCTestCase {
             historyStore: store,
             jobsClient: server,
             localExecutor: localModel ? LocalStub() : nil,
-            cloudAvailable: { true }
+            cloudAvailable: { true },
         )
         vm.hybridProfile = profile
         vm.transport = .hybrid
@@ -188,17 +188,17 @@ private final class RecordingServer: ConversationsClientProtocol, ChatClientProt
         func message(_ role: ConversationMessageRole, _ content: String) -> ConversationMessageDTO {
             ConversationMessageDTO(
                 id: UUID(), conversationId: id, role: role, content: content,
-                sourceMemoryIDs: [], parallelExecutionID: nil, createdAt: Date()
+                sourceMemoryIDs: [], parallelExecutionID: nil, createdAt: Date(),
             )
         }
         return ConversationDetailResponse(
             conversation: Self.conversation(id),
-            messages: [message(.user, "earlier"), message(.assistant, "answer")]
+            messages: [message(.user, "earlier"), message(.assistant, "answer")],
         )
     }
 
     nonisolated func streamReply(
-        conversationID _: UUID, request _: MessageStreamRequest
+        conversationID _: UUID, request _: MessageStreamRequest,
     ) -> AsyncThrowingStream<QueryStreamEvent, any Error> {
         MainActor.assumeIsolated { calls.append("streamReply") }
         return AsyncThrowingStream { $0.yield(.token("from the server")); $0.yield(.done); $0.finish() }
