@@ -77,7 +77,13 @@ final class ChatViewModelRoutingTests: XCTestCase {
         await vm.loadConversation(id: UUID())
         vm.composer = "hello"
         vm.send()
-        try await waitUntil { if case .failed = vm.phase { true } else { false } }
+        try await waitUntil {
+            if case .failed = vm.phase {
+                true
+            } else {
+                false
+            }
+        }
         XCTAssertEqual(server.calls, [])
     }
 
