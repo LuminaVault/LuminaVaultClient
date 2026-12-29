@@ -8,6 +8,7 @@
 //
 // Schema:
 //   {
+//     "owner": "<user uuid>",
 //     "conversations": [
 //       {
 //         "id": "<uuid>",
@@ -60,10 +61,14 @@ actor ChatHistoryStore {
     }
 
     nonisolated private struct Container: Codable, Sendable {
+        /// The account these chats belong to. Nil in files written before
+        /// this field, and between a sign-out and the next sign-in.
+        var owner: UUID?
         var conversations: [Snapshot]
     }
 
     private let baseURL: URL
+    private var isClosed = false
 
     init(baseURL: URL? = nil) {
         if let baseURL {
@@ -101,6 +106,7 @@ actor ChatHistoryStore {
     /// Upsert a snapshot. Caps messages to `maxTurns` (FIFO — oldest
     /// dropped first). Replaces any existing entry for the same id.
     func save(_ snapshot: Snapshot) throws {
+        guard !isClosed else { return }
         var container = readContainer()
         var capped = snapshot
         if capped.messages.count > Self.maxTurns {
@@ -113,13 +119,28 @@ actor ChatHistoryStore {
 
     /// Remove a single snapshot.
     func clear(conversationID: UUID) throws {
+        guard !isClosed else { return }
         var container = readContainer()
         container.conversations.removeAll(where: { $0.id == conversationID })
         try writeContainer(container)
     }
 
-    /// Wipe every snapshot. Sign-out path uses this so the next signed-in
-    /// account doesn't inherit the previous one's chat history.
+    /// Names the signed-in account. Chats that are not known to be its own
+    /// are removed.
+    func claim(for owner: UUID) throws {
+        guard !isClosed, readContainer().owner != owner else { return }
+        try writeContainer(Container(owner: owner, conversations: []))
+    }
+
+    /// Ends the session this store belongs to: removes every chat, and ignores
+    /// what a chat still on its way out may ask for. The next session uses a
+    /// new store.
+    func close() throws {
+        isClosed = true
+        try clearAll()
+    }
+
+    /// Wipe every snapshot.
     func clearAll() throws {
         try writeContainer(Container(conversations: []))
     }

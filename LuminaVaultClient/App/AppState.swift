@@ -150,15 +150,22 @@ final class AppState {
     var onboardingState: OnboardingStateDTO?
     private let sharedSessionKeychain = SharedSessionKeychain(accessGroup: Config.keychainAccessGroup)
     let activeVaultStore = ActiveVaultStore()
+    /// Chats kept on this device for the signed-in account. One store per
+    /// session: `signOut()` closes it and puts a new one in its place.
+    @ObservationIgnored private(set) var chatHistory: ChatHistoryStore
+    @ObservationIgnored private let makeChatHistory: () -> ChatHistoryStore
 
     init(
         keychain: KeychainService = .shared,
         healthKit: HealthKitCoordinator? = nil,
         modelContainer: ModelContainer? = nil,
         localVault: LocalVaultManager = LocalVaultManager(),
-        networkMonitor: NetworkMonitor? = nil
+        networkMonitor: NetworkMonitor? = nil,
+        makeChatHistory: @escaping () -> ChatHistoryStore = { ChatHistoryStore() }
     ) {
         self.keychain = keychain
+        self.makeChatHistory = makeChatHistory
+        self.chatHistory = makeChatHistory()
         self.injectedHealthKit = healthKit
         self.modelContainer = modelContainer ?? SwiftDataStack.makePersistent()
         self.localVault = localVault
@@ -511,6 +518,7 @@ final class AppState {
         currentUserId = response.userId
         currentEmail = response.email
         await activeVaultStore.restore(for: response.userId)
+        try? await chatHistory.claim(for: response.userId)
         vaultInitialized = response.vaultInitialized
         isAuthenticated = true
         Task { await healthKit?.resumeIfAuthorized() }
@@ -558,6 +566,10 @@ final class AppState {
         // this user's note titles searchable after sign-out would expose them
         // to whoever signs in next.
         Task { await spotlightIndexer.removeAll() }
+        // Same reasoning for the chats kept on this device.
+        let endedChatHistory = chatHistory
+        chatHistory = makeChatHistory()
+        try? await endedChatHistory.close()
         // Same reasoning for the widget: its snapshot lives in the shared App
         // Group container and renders on the home screen, so leaving it would
         // show one user's note titles to whoever signs in next.
@@ -697,6 +709,7 @@ final class AppState {
             if currentUserId != me.userId {
                 currentUserId = me.userId
                 await activeVaultStore.restore(for: me.userId)
+                try? await chatHistory.claim(for: me.userId)
                 // Re-identify only when the account moved; otherwise we'd
                 // spam identify on every foreground.
                 PostHogSDK.shared.identify(me.userId.uuidString)

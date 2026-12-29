@@ -850,7 +850,7 @@ struct MainTabView: View {
     /// share extension can later seed conversations from outside the
     /// host app.
     private var chatHistoryStore: ChatHistoryStore {
-        ChatHistoryStore()
+        appState.chatHistory
     }
 
     private func makeChatViewModel() -> ChatViewModel {
