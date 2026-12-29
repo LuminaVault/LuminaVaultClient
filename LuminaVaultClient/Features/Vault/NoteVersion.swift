@@ -22,3 +22,19 @@ enum NoteVersion {
         return false
     }
 }
+
+/// The text of a note together with the version it was read at. The two are
+/// one value so an editor can never hold text without the version a save has
+/// to be checked against.
+struct NoteText: Equatable {
+    let text: String
+    let sha: String
+
+    /// Nil when the bytes are not UTF-8: showing them as an empty note would
+    /// let a save replace the file with nothing.
+    init?(data: Data) {
+        guard let text = String(data: data, encoding: .utf8) else { return nil }
+        self.text = text
+        sha = NoteVersion.sha256(data)
+    }
+}

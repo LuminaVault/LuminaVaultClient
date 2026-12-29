@@ -23,7 +23,8 @@ struct MarkdownReaderView: View {
     /// surface, which renders saved syntheses without an edit affordance).
     var uploadClient: (any VaultUploadClientProtocol)? = nil
 
-    @State private var rawText: String?
+    /// What was last loaded or saved; nil until a note has been read.
+    @State private var loaded: NoteText?
     @State private var isMarkdown = false
     /// The file itself, when it is a picture.
     @State private var imageFile: UIImage?
@@ -47,8 +48,9 @@ struct MarkdownReaderView: View {
     @State private var draftDueAt: Date = .now.addingTimeInterval(3600)
     @State private var saving = false
     @State private var showDeleteConfirm = false
-    /// sha256 of the version this reader loaded or last saved (E5.4).
-    @State private var baseSHA: String?
+    /// What the draft started from (E5.4). Kept apart from `loaded`, which a
+    /// reload can move on while the editor is open.
+    @State private var draftBase: NoteText?
     @State private var showConflict = false
     /// Backlog E4.5: the version history sheet.
     @State private var showHistory = false
@@ -70,6 +72,8 @@ struct MarkdownReaderView: View {
     private var showsProperties: Bool {
         (propertyRows?.isEmpty == false) || propertiesError != nil
     }
+
+    private var rawText: String? { loaded?.text }
 
     /// Only text/markdown notes are editable, and only when an upload client
     /// is available to persist the edit.
@@ -125,7 +129,7 @@ struct MarkdownReaderView: View {
         }
         .sheet(isPresented: $showHistory) {
             NoteHistoryView(
-                viewModel: NoteHistoryViewModel(vaultClient: vaultClient, path: file.path, currentSHA: baseSHA),
+                viewModel: NoteHistoryViewModel(vaultClient: vaultClient, path: file.path, currentSHA: loaded?.sha),
                 canRestore: uploadClient != nil
             ) { _ in
                 Task {
@@ -180,7 +184,9 @@ struct MarkdownReaderView: View {
                     .disabled(saving)
                 } else {
                     Menu {
-                        Button { beginEditing() } label: { Label("Edit", systemImage: "pencil") }
+                        if loaded != nil {
+                            Button { beginEditing() } label: { Label("Edit", systemImage: "pencil") }
+                        }
                         Button(role: .destructive) { showDeleteConfirm = true } label: {
                             Label("Delete", systemImage: "trash")
                         }
@@ -225,6 +231,9 @@ struct MarkdownReaderView: View {
             HStack { Spacer(); ProgressView(); Spacer() }
         } else if let error {
             Text(error).font(.system(size: 13)).foregroundStyle(.red.opacity(0.85))
+            if loaded == nil {
+                Button("Try again") { Task { await load() } }
+            }
         } else if let rawText, isMarkdown {
             WikilinkMarkdownView(
                 markdown: showsProperties && propertiesError == nil ? NoteFrontmatter.strip(rawText) : rawText,
@@ -404,9 +413,11 @@ struct MarkdownReaderView: View {
     }
 
     private func beginEditing() {
+        guard let loaded else { return }
+        draftBase = loaded
         linkSuggestions = isMarkdown ? WikilinkSuggestionModel(vaultClient: vaultClient) : nil
         draftSelection = nil
-        draftBody = rawText ?? ""
+        draftBody = loaded.text
         draftTitle = file.metadata?.title ?? ""
         draftTagsText = (file.metadata?.tags ?? []).joined(separator: ", ")
         draftIsTodo = file.metadata?.isTodo ?? false
@@ -438,7 +449,7 @@ struct MarkdownReaderView: View {
     /// `overwrite` skips the version check: the user chose to keep their
     /// version after a conflict.
     private func save(overwrite: Bool = false) async {
-        guard let uploadClient, let data = draftBody.data(using: .utf8) else { return }
+        guard let uploadClient, let draftBase, let data = draftBody.data(using: .utf8) else { return }
         saving = true
         defer { saving = false }
         let metadata = currentMetadata()
@@ -450,10 +461,9 @@ struct MarkdownReaderView: View {
                 contentType: "text/markdown",
                 relativePath: file.path,
                 metadata: metadata,
-                ifMatch: overwrite ? nil : NoteVersion.ifMatch(baseSHA),
+                ifMatch: overwrite ? nil : NoteVersion.ifMatch(draftBase.sha),
             )
-            baseSHA = NoteVersion.sha256(data)
-            rawText = draftBody
+            loaded = NoteText(data: data)
             // Reschedule the local reminder off the new due/done state.
             await NoteReminderScheduler.shared.reschedule(
                 noteID: file.id,
@@ -508,9 +518,11 @@ struct MarkdownReaderView: View {
                 }
                 return
             }
-            let text = String(data: data, encoding: .utf8) ?? ""
-            self.rawText = text
-            self.baseSHA = NoteVersion.sha256(data)
+            guard let note = NoteText(data: data) else {
+                error = "This note is not saved as readable text, so it cannot be shown or edited here."
+                return
+            }
+            loaded = note
             self.isMarkdown = contentType.contains("markdown") || file.path.hasSuffix(".md")
         } catch {
             self.error = (error as? APIError)?.errorDescription ?? error.localizedDescription
