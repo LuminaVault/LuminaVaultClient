@@ -25,8 +25,13 @@ final nonisolated class SessionStub: @unchecked Sendable {
         return stub
     }
 
-    func signIn(_ id: UUID) { lock.withLock { current = id; last = id } }
-    func expire() { lock.withLock { current = nil } }
+    func signIn(_ id: UUID) {
+        lock.withLock { current = id; last = id }
+    }
+
+    func expire() {
+        lock.withLock { current = nil }
+    }
 
     var account: CaptureAccount {
         CaptureAccount(
@@ -260,7 +265,9 @@ private final class UploadSpy: VaultUploadClientProtocol {
     private(set) var sent: [String] = []
     private let onUpload: () -> Void
 
-    init(onUpload: @escaping () -> Void = {}) { self.onUpload = onUpload }
+    init(onUpload: @escaping () -> Void = {}) {
+        self.onUpload = onUpload
+    }
 
     func uploadAsset(
         data: Data, contentType: String, relativePath: String, spaceID _: UUID?,
@@ -292,6 +299,8 @@ private enum VersionBefore {
         var lastError: String?
         var stateRaw: String = "pending"
 
-        init(captionText: String) { self.captionText = captionText }
+        init(captionText: String) {
+            self.captionText = captionText
+        }
     }
 }
