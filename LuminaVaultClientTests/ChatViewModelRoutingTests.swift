@@ -107,6 +107,48 @@ final class ChatViewModelRoutingTests: XCTestCase {
         XCTAssertEqual(server.calls, before)
     }
 
+    // MARK: - Slash commands
+
+    func testPrivateKeepsASlashCommandOnTheDevice() async throws {
+        for loaded in [false, true] {
+            let vm = makeChat(.private)
+            if loaded { await vm.loadConversation(id: UUID()) }
+            vm.composer = "/patterns sleep"
+            vm.send()
+            // Anything sent by mistake goes out on a task of its own.
+            try await Task.sleep(for: .milliseconds(200))
+
+            XCTAssertEqual(vm.phase, .failed(message: HybridExecutionCoordinator.unavailableInPrivate))
+            XCTAssertEqual(vm.messages.last?.content, "/patterns sleep", "what was typed is still there")
+            XCTAssertEqual(server.calls, [], "loaded: \(loaded)")
+            XCTAssertTrue(vm.slashSuggestions(for: "/p").isEmpty)
+        }
+    }
+
+    func testOtherProfilesStillRunSlashCommands() async throws {
+        for profile in [HybridExecutionProfile.balanced, .quality] {
+            server = RecordingServer()
+            let vm = makeChat(profile)
+            XCTAssertEqual(vm.slashSuggestions(for: "/pat").map(\.name), ["patterns"])
+            try await sendAndWait(vm, "/patterns sleep")
+            XCTAssertEqual(server.calls, ["runSlash"], profile.rawValue)
+        }
+    }
+
+    func testSwitchingToPrivateStopsSlashCommandsInAnOpenChat() async throws {
+        let vm = makeChat(.quality)
+        vm.savedHybridSettings = {
+            HybridChatSettings(
+                profile: .private, localFallbackEnabled: true, cloudFallbackEnabled: true, syncLocalConversations: true,
+            )
+        }
+        XCTAssertTrue(vm.slashSuggestions(for: "/p").isEmpty, "before anything is sent")
+        vm.composer = "/patterns sleep"
+        vm.send()
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(server.calls, [])
+    }
+
     // MARK: - Other profiles
 
     func testQualityUsesTheServerForNewAndLoadedChats() async throws {
@@ -138,6 +180,7 @@ final class ChatViewModelRoutingTests: XCTestCase {
             memoryClient: MockMemoryClient(),
             historyStore: store,
             jobsClient: server,
+            skillsClient: server,
             localExecutor: localModel ? LocalStub() : nil,
             cloudAvailable: { true },
         )
@@ -179,7 +222,9 @@ private struct LocalStub: LocalChatExecuting {
 /// Records every call that carries, or leads to sending, what the user typed.
 /// Reading a thread is not one of them.
 @MainActor
-private final class RecordingServer: ConversationsClientProtocol, ChatClientProtocol, JobsClientProtocol {
+private final class RecordingServer: ConversationsClientProtocol, ChatClientProtocol, JobsClientProtocol,
+    SkillsClientProtocol
+{
     private(set) var calls: [String] = []
 
     func create(_: ConversationCreateRequest) async throws -> ConversationDTO {
@@ -221,6 +266,24 @@ private final class RecordingServer: ConversationsClientProtocol, ChatClientProt
     }
 
     func create(_: JobCreateRequest) async throws -> LuminaVaultShared.SkillDTO { throw APIError.unauthorized }
+
+    func runSlash(command _: String) async throws -> SkillRunResponse {
+        calls.append("runSlash")
+        let now = Date()
+        return SkillRunResponse(
+            id: UUID(), skillName: "pattern-detector", status: .success,
+            markdown: "from the server", startedAt: now, endedAt: now,
+        )
+    }
+
+    func list() async throws -> SkillListResponse { throw APIError.unauthorized }
+    func patch(name _: String, body _: SkillPatchRequest) async throws -> LuminaVaultShared.SkillDTO {
+        throw APIError.unauthorized
+    }
+
+    func runs(name _: String, limit _: Int?) async throws -> SkillRunsResponse { throw APIError.unauthorized }
+    func run(name _: String, request _: SkillRunRequest) async throws -> SkillRunResponse { throw APIError.unauthorized
+    }
 
     private static func conversation(_ id: UUID) -> ConversationDTO {
         ConversationDTO(id: id, title: "", spaceId: nil, createdAt: Date(), updatedAt: Date())

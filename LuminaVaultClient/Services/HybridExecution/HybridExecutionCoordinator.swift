@@ -33,6 +33,8 @@ struct HybridExecutionCapabilities: Equatable, Sendable {
 }
 
 struct HybridExecutionCoordinator: Sendable {
+    static let unavailableInPrivate = "This tool is unavailable in Private mode."
+
     func decide(profile: HybridExecutionProfile, capabilities: HybridExecutionCapabilities) -> HybridExecutionDecision {
         switch profile {
         case .private:
@@ -40,7 +42,7 @@ struct HybridExecutionCoordinator: Sendable {
                 return .unavailable("Private mode needs a downloaded model or reachable local endpoint.")
             }
             guard !capabilities.requiresCloudTool else {
-                return .unavailable("This tool is unavailable in Private mode.")
+                return .unavailable(Self.unavailableInPrivate)
             }
             guard capabilities.contextFitsLocally else {
                 return .unavailable("This conversation is too large for the local model.")
