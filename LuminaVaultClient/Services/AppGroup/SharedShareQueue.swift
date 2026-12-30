@@ -26,11 +26,12 @@ enum SharedShareQueue {
         contentType: String,
         fileExtension: String,
         note: String?,
-        spaceID: UUID?
+        spaceID: UUID?,
+        accountID: UUID? = nil
     ) throws -> PendingShare {
         let assetFileName = "\(id.uuidString).\(fileExtension)"
         try writeAsset(data, named: assetFileName)
-        let share = PendingShare(
+        var share = PendingShare(
             id: id,
             imageAssetFileName: assetFileName,
             contentType: contentType,
@@ -38,6 +39,7 @@ enum SharedShareQueue {
             note: note,
             spaceID: spaceID,
         )
+        share.accountID = accountID
         do {
             try append(share)
             return share
@@ -76,9 +78,20 @@ enum SharedShareQueue {
         }
     }
 
-    /// Test seam — overwrite the queue file with an exact list. Not used
-    /// in production; the extension uses `append` instead so concurrent
-    /// runs don't clobber each other.
+    /// Gives shares from before they had an account to `accountID`.
+    static func claimUnowned(for accountID: UUID) throws {
+        let pending = loadAll()
+        guard pending.contains(where: { $0.accountID == nil }) else { return }
+        try overwrite(pending.map { share in
+            var share = share
+            share.accountID = share.accountID ?? accountID
+            return share
+        })
+    }
+
+    /// Overwrite the queue file with an exact list. The
+    /// extension uses `append` instead so concurrent runs don't clobber each
+    /// other.
     static func overwrite(_ shares: [PendingShare]) throws {
         try SharedAppGroup.write(shares, to: SharedAppGroup.FileName.pendingShares)
     }

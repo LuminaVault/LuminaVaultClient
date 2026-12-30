@@ -88,6 +88,10 @@ final class PendingCapture {
     /// before this change deserialise with `nil` and land unfiled.
     var spaceID: UUID?
 
+    /// The account this was captured for. Nil only on rows written before the
+    /// field existed; see `CaptureQueue.claimUnowned()`.
+    var accountID: UUID?
+
     var attempts: Int
     var lastError: String?
     var stateRaw: String
@@ -109,6 +113,7 @@ final class PendingCapture {
         accuracyM: Double? = nil,
         placeName: String? = nil,
         spaceID: UUID? = nil,
+        accountID: UUID? = nil,
         kind: PendingCaptureKind = .photo,
         urlString: String? = nil,
         attempts: Int = 0,
@@ -126,6 +131,7 @@ final class PendingCapture {
         self.accuracyM = accuracyM
         self.placeName = placeName
         self.spaceID = spaceID
+        self.accountID = accountID
         self.kindRaw = kind.rawValue
         self.urlString = urlString
         self.attempts = attempts

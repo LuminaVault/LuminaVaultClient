@@ -185,8 +185,8 @@ struct SettingsRootView: View {
                                         vaultClient: vaultClient,
                                         accountClient: accountClient,
                                         appState: appState,
-                                        clearDevice: { [queue = captureCoordinator?.queue] in
-                                            await LocalAccountData.clear(queue: queue)
+                                        clearDevice: { [queue = captureCoordinator?.queue, account = appState.captureAccount] in
+                                            await LocalAccountData.clear(queue: queue, account: account)
                                         }
                                     ),
                                     securityViewModel: SecuritySettingsViewModel(keychain: appState.keychain),
@@ -472,7 +472,11 @@ struct SettingsRootView: View {
     }
 
     private func askToSignOut() async {
-        let model = SignOutViewModel(queue: captureCoordinator?.queue, signOut: { [appState] in await appState.signOut() })
+        let model = SignOutViewModel(
+            queue: captureCoordinator?.queue,
+            account: appState.captureAccount,
+            signOut: { [appState] in await appState.signOut() },
+        )
         signOut = model
         await model.ask()
     }

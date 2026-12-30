@@ -1,7 +1,7 @@
 // LuminaVaultClient/LuminaVaultClientTests/SignOutViewModelTests.swift
 //
-// Settings → Sign out. Captures waiting to upload do not know whose they are, so
-// they must not outlive the session: the next account would receive them.
+// Settings → Sign out. Leaving on purpose removes this account's waiting captures
+// from the device.
 
 import XCTest
 @testable import LuminaVaultClient
@@ -10,9 +10,10 @@ import XCTest
 final class SignOutViewModelTests: XCTestCase {
     private var queue: CaptureQueue!
     private var signOuts = 0
+    private let session = SessionStub(UUID())
 
     override func setUp() async throws {
-        queue = try CaptureQueue(container: CaptureQueue.makeInMemoryContainer())
+        queue = try CaptureQueue(container: CaptureQueue.makeInMemoryContainer(), account: session.account)
         signOuts = 0
     }
 
@@ -45,18 +46,19 @@ final class SignOutViewModelTests: XCTestCase {
         let left = try await queue.count()
         XCTAssertEqual(left, 0)
         XCTAssertEqual(signOuts, 1)
+        XCTAssertNil(session.account.last(), "nothing captured now is theirs")
     }
 
     func testTheNextPersonIsAskedAboutAIAgain() async throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "test.signout.\(UUID().uuidString)"))
         defaults.set(AIDataConsent.currentVersion, forKey: AIDataConsent.storageKey)
 
-        await LocalAccountData.clear(queue: queue, defaults: defaults)
+        await LocalAccountData.clear(queue: queue, account: session.account, defaults: defaults)
 
         XCTAssertEqual(defaults.integer(forKey: AIDataConsent.storageKey), 0)
     }
 
     private func makeSUT() -> SignOutViewModel {
-        SignOutViewModel(queue: queue, signOut: { [weak self] in self?.signOuts += 1 })
+        SignOutViewModel(queue: queue, account: session.account, signOut: { [weak self] in self?.signOuts += 1 })
     }
 }
