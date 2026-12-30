@@ -30,11 +30,14 @@ final class CaptureCoordinator {
 
     private let tokenProvider: @Sendable () async -> String?
     private let providedHTTPClient: BaseHTTPClient?
+    private let account: CaptureAccount
 
     init(
+        account: CaptureAccount,
         tokenProvider: @escaping @Sendable () async -> String?,
         httpClient: BaseHTTPClient? = nil
     ) {
+        self.account = account
         self.tokenProvider = tokenProvider
         providedHTTPClient = httpClient
     }
@@ -44,7 +47,7 @@ final class CaptureCoordinator {
         do {
             let container = try CaptureQueue.makeProductionContainer()
             self.container = container
-            let queue = CaptureQueue(container: container)
+            let queue = CaptureQueue(container: container, account: account)
             self.queue = queue
 
             let httpBase = providedHTTPClient ?? BaseHTTPClient(tokenProvider: tokenProvider)
@@ -71,6 +74,7 @@ final class CaptureCoordinator {
                 outcomes: outcomes
             )
             self.drainer = drainer
+            await claimOlderCaptures()
             await drainer.start()
 
             // HER-258 — replay any shares queued by `LuminaVaultShareExtension`
@@ -92,12 +96,15 @@ final class CaptureCoordinator {
     /// hard-fail the capture coordinator.
     func drainShareExtensionQueue() async {
         guard let queue else { return }
-        let pending = SharedShareQueue.loadAll()
+        await claimOlderCaptures()
+        let current = account.current()
+        let pending = SharedShareQueue.loadAll().filter { $0.accountID != nil && $0.accountID == current }
         guard !pending.isEmpty else { return }
         log.info("draining \(pending.count) share-extension capture(s)")
         for share in pending {
             do {
-                let snapshot = try Self.captureSnapshot(from: share)
+                var snapshot = try Self.captureSnapshot(from: share)
+                snapshot.accountID = share.accountID
                 try await queue.enqueue(snapshot)
                 try SharedShareQueue.remove(id: share.id)
             } catch {
@@ -105,6 +112,17 @@ final class CaptureCoordinator {
             }
         }
         await drainer?.tick()
+    }
+
+    /// Once, after the update that gave captures an account.
+    private func claimOlderCaptures() async {
+        do {
+            guard let owner = try await queue?.claimUnowned() else { return }
+            try SharedShareQueue.claimUnowned(for: owner)
+            account.remember(owner)
+        } catch {
+            log.error("claiming older captures failed: \(error.localizedDescription)")
+        }
     }
 
     private static func captureSnapshot(from share: PendingShare) throws -> CaptureSnapshot {

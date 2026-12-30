@@ -154,6 +154,8 @@ final class AppState {
     /// session: `signOut()` closes it and puts a new one in its place.
     @ObservationIgnored private(set) var chatHistory: ChatHistoryStore
     @ObservationIgnored private let makeChatHistory: () -> ChatHistoryStore
+    /// Whose captures this device sends.
+    @ObservationIgnored let captureAccount: CaptureAccount
 
     init(
         keychain: KeychainService = .shared,
@@ -161,9 +163,11 @@ final class AppState {
         modelContainer: ModelContainer? = nil,
         localVault: LocalVaultManager = LocalVaultManager(),
         networkMonitor: NetworkMonitor? = nil,
-        makeChatHistory: @escaping () -> ChatHistoryStore = { ChatHistoryStore() }
+        makeChatHistory: @escaping () -> ChatHistoryStore = { ChatHistoryStore() },
+        captureAccount: CaptureAccount? = nil
     ) {
         self.keychain = keychain
+        self.captureAccount = captureAccount ?? .live(token: { keychain.accessToken })
         self.makeChatHistory = makeChatHistory
         self.chatHistory = makeChatHistory()
         self.injectedHealthKit = healthKit
@@ -516,6 +520,7 @@ final class AppState {
         keychain.refreshToken = response.refreshToken
         sharedSessionKeychain.accessToken = response.accessToken
         currentUserId = response.userId
+        captureAccount.remember(response.userId)
         currentEmail = response.email
         await activeVaultStore.restore(for: response.userId)
         try? await chatHistory.claim(for: response.userId)

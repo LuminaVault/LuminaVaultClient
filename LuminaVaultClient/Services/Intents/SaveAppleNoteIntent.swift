@@ -58,8 +58,12 @@ struct SaveAppleNoteIntent: AppIntent {
         }
 
         // Same offline-first queue as every capture: it drains when online.
+        let account = CaptureAccount.live(token: { KeychainService.shared.accessToken })
+        guard account.owner != nil else {
+            return .result(dialog: "Open LuminaVault and sign in first.")
+        }
         let container = try CaptureQueue.makeProductionContainer()
-        let queue = CaptureQueue(container: container)
+        let queue = CaptureQueue(container: container, account: account)
         try await queue.enqueue(CaptureSnapshot.text(id: note.captureID, body: note.markdown, createdAt: note.created ?? .now))
         ledger.recordUpload(note)
 

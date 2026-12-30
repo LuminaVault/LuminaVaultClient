@@ -45,8 +45,12 @@ struct CaptureToLuminaIntent: AppIntent {
 
         // Own container: intents run in the app process but outside the
         // SwiftUI lifecycle, so there is no AppState to borrow a queue from.
+        let account = CaptureAccount.live(token: { KeychainService.shared.accessToken })
+        guard account.owner != nil else {
+            return .result(dialog: "Open LuminaVault and sign in first.")
+        }
         let container = try CaptureQueue.makeProductionContainer()
-        let queue = CaptureQueue(container: container)
+        let queue = CaptureQueue(container: container, account: account)
         try await queue.enqueue(CaptureSnapshot.text(body: body))
 
         return .result(dialog: "Saved to your vault.")

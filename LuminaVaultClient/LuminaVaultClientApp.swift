@@ -538,6 +538,7 @@ struct LuminaVaultClientApp: App {
             .task(id: appState.vaultInitialized) {
                 if appState.vaultInitialized, captureCoordinator == nil {
                     let coord = CaptureCoordinator(
+                        account: appState.captureAccount,
                         tokenProvider: { [appState] in appState.keychain.accessToken },
                         httpClient: appState.makeHTTPClient()
                     )

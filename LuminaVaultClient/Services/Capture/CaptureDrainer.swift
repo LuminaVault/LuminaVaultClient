@@ -117,8 +117,17 @@ actor CaptureDrainer {
         }
     }
 
+    /// Thrown when the account a row belongs to is no longer signed in. The
+    /// row waits for it, without a failed attempt.
+    private struct SessionEnded: Error {}
+
+    private func checkSession(_ row: CaptureRowSnapshot) async throws {
+        guard await queue.canSend(row) else { throw SessionEnded() }
+    }
+
     private func drainOne(_ row: CaptureRowSnapshot) async {
         do {
+            try await checkSession(row)
             // The memory this capture became, when the server says. Read
             // off responses that used to be discarded.
             var memoryID: UUID?
@@ -131,6 +140,7 @@ actor CaptureDrainer {
                     relativePath: relativePath,
                     spaceID: row.spaceID,
                 )
+                try await checkSession(row)
                 let memoryContent = row.captionText?.nilIfEmpty ?? "Photo capture"
                 memoryID = try await memoryClient.upsert(MemoryUpsertRequest(
                     content: memoryContent,
@@ -184,6 +194,7 @@ actor CaptureDrainer {
                     relativePath: relativePath,
                     spaceID: row.spaceID,
                 )
+                try await checkSession(row)
                 memoryID = try await memoryClient.upsert(MemoryUpsertRequest(
                     content: body,
                     lat: row.lat,
@@ -240,6 +251,7 @@ actor CaptureDrainer {
                     log.info("dropped .voice capture with no speech id=\(row.id.uuidString)")
                     return
                 }
+                try await checkSession(row)
                 // Stored as an ordinary note, so it is searchable and
                 // groundable in chat like anything else you type. The audio is
                 // not uploaded; it goes away with the queue row.
@@ -261,6 +273,8 @@ actor CaptureDrainer {
             // fails to delete is retried and counted on the attempt that lands,
             // and a deleted row can never be drained (or counted) again.
             await ReviewPrompter.shared.recordSuccess()
+        } catch is SessionEnded {
+            log.info("capture id=\(row.id.uuidString) waits for its account")
         } catch {
             let nextAttempts = row.attempts + 1
             let flipToFailed = nextAttempts >= Self.maxAttempts

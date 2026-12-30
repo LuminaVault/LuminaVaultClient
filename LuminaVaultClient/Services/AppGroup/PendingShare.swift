@@ -27,6 +27,9 @@ struct PendingShare: Codable, Sendable, Equatable {
     let assetFileName: String?
     let contentType: String?
     let fileExtension: String?
+    /// The account this was shared for. Nil only on rows written before the
+    /// field existed.
+    var accountID: UUID?
 
     init(
         id: UUID = UUID(),

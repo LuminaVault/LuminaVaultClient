@@ -10,7 +10,7 @@ final class CaptureQueueTests: XCTestCase {
 
     override func setUp() async throws {
         let container = try CaptureQueue.makeInMemoryContainer()
-        queue = CaptureQueue(container: container)
+        queue = CaptureQueue(container: container, account: SessionStub(UUID()).account)
     }
 
     func testEnqueueAndPending() async throws {

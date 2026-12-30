@@ -10,7 +10,8 @@ import SwiftData
 
 protocol CaptureQueueProtocol: Sendable {
     func enqueue(_ snapshot: CaptureSnapshot) async throws
-    /// Rows still awaiting a drain. Deliberately excludes `.failed`, so a
+    /// This account's rows still awaiting a drain. Like `failed()` and
+    /// `count()`, throws while nobody is signed in. Deliberately excludes `.failed`, so a
     /// caller watching this alone cannot tell a drained row from a dead one —
     /// see `failed()`.
     func pending() async throws -> [CaptureRowSnapshot]
@@ -22,9 +23,12 @@ protocol CaptureQueueProtocol: Sendable {
     func delete(id: UUID) async throws
     func markFailure(id: UUID, error: String, flipToFailed: Bool) async throws
     func count() async throws -> Int
-    /// Every row, waiting or failed. For sign-out and account deletion: a row
-    /// does not know whose it is, so the next account would upload it.
+    /// Every row of this account, waiting or failed. For sign-out and account
+    /// deletion.
     func deleteAll() async throws
+    /// Whether the account `row` belongs to is still the one signed in. Asked
+    /// before each request, because the session can end while a drain runs.
+    func canSend(_ row: CaptureRowSnapshot) async -> Bool
 }
 
 extension CaptureQueueProtocol {
@@ -33,6 +37,7 @@ extension CaptureQueueProtocol {
     func failed() async throws -> [CaptureRowSnapshot] { [] }
     func retry(id _: UUID) async throws {}
     func deleteAll() async throws {}
+    func canSend(_: CaptureRowSnapshot) async -> Bool { true }
 }
 
 /// Inbound enqueue payload. Reference-types like SwiftData `@Model`
@@ -53,6 +58,9 @@ nonisolated struct CaptureSnapshot: Sendable {
     let kind: PendingCaptureKind
     /// HER-257 — populated only when `kind == .url`.
     let urlString: String?
+    /// Set only when the capture was made earlier, by the share extension.
+    /// Otherwise the queue fills in whoever is signed in.
+    var accountID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -210,13 +218,16 @@ nonisolated struct CaptureRowSnapshot: Sendable, Identifiable {
     /// Why the last attempt failed. Defaulted so existing constructions keep
     /// compiling; only `failed()` has a reason worth showing.
     var lastError: String? = nil
+    var accountID: UUID? = nil
 }
 
 actor CaptureQueue: CaptureQueueProtocol {
     private let container: ModelContainer
+    private let account: CaptureAccount
 
-    init(container: ModelContainer) {
+    init(container: ModelContainer, account: CaptureAccount) {
         self.container = container
+        self.account = account
     }
 
     /// Convenience initializer used by the production app — creates an
@@ -232,6 +243,7 @@ actor CaptureQueue: CaptureQueueProtocol {
     }
 
     func enqueue(_ snapshot: CaptureSnapshot) async throws {
+        guard let accountID = snapshot.accountID ?? account.owner else { throw CaptureAccount.SignedOut() }
         let ctx = ModelContext(container)
         let row = PendingCapture(
             id: snapshot.id,
@@ -245,6 +257,7 @@ actor CaptureQueue: CaptureQueueProtocol {
             accuracyM: snapshot.accuracyM,
             placeName: snapshot.placeName,
             spaceID: snapshot.spaceID,
+            accountID: accountID,
             kind: snapshot.kind,
             urlString: snapshot.urlString,
         )
@@ -253,13 +266,38 @@ actor CaptureQueue: CaptureQueueProtocol {
     }
 
     func pending() async throws -> [CaptureRowSnapshot] {
-        let ctx = ModelContext(container)
-        let pendingRaw = PendingCaptureState.pending.rawValue
+        try rows(in: .pending)
+    }
+
+    private func rows(in state: PendingCaptureState) throws -> [CaptureRowSnapshot] {
+        // Not an empty list: a caller takes a row that is gone for one that
+        // was sent.
+        guard let current = account.current() else { throw CaptureAccount.SignedOut() }
+        let owner: UUID? = current
+        let stateRaw = state.rawValue
         let descriptor = FetchDescriptor<PendingCapture>(
-            predicate: #Predicate { $0.stateRaw == pendingRaw },
+            predicate: #Predicate { $0.stateRaw == stateRaw && $0.accountID == owner },
             sortBy: [SortDescriptor(\.createdAt)],
         )
-        return try ctx.fetch(descriptor).map(Self.snapshot(of:))
+        return try ModelContext(container).fetch(descriptor).map(Self.snapshot(of:))
+    }
+
+    func canSend(_ row: CaptureRowSnapshot) async -> Bool {
+        row.accountID != nil && row.accountID == account.current()
+    }
+
+    /// Captures from before they had an account go to whoever was already
+    /// signed in when the app was updated. A sign-in is remembered before
+    /// this runs, so an account that signs in later never gets them. Returns
+    /// the account that did.
+    func claimUnowned() async throws -> UUID? {
+        guard account.last() == nil, let accountID = account.current() else { return nil }
+        let ctx = ModelContext(container)
+        for row in try ctx.fetch(FetchDescriptor<PendingCapture>(predicate: #Predicate { $0.accountID == nil })) {
+            row.accountID = accountID
+        }
+        try ctx.save()
+        return accountID
     }
 
     /// `@Model` instances cannot cross an actor boundary, so every query hands
@@ -281,6 +319,7 @@ actor CaptureQueue: CaptureQueueProtocol {
             urlString: row.urlString,
             attempts: row.attempts,
             lastError: row.lastError,
+            accountID: row.accountID,
         )
     }
 
@@ -296,13 +335,7 @@ actor CaptureQueue: CaptureQueueProtocol {
     }
 
     func failed() async throws -> [CaptureRowSnapshot] {
-        let ctx = ModelContext(container)
-        let failedRaw = PendingCaptureState.failed.rawValue
-        let descriptor = FetchDescriptor<PendingCapture>(
-            predicate: #Predicate { $0.stateRaw == failedRaw },
-            sortBy: [SortDescriptor(\.createdAt)],
-        )
-        return try ctx.fetch(descriptor).map(Self.snapshot(of:))
+        try rows(in: .failed)
     }
 
     func retry(id: UUID) async throws {
@@ -334,13 +367,20 @@ actor CaptureQueue: CaptureQueueProtocol {
     }
 
     func count() async throws -> Int {
-        let ctx = ModelContext(container)
-        return try ctx.fetchCount(FetchDescriptor<PendingCapture>())
+        guard let current = account.current() else { throw CaptureAccount.SignedOut() }
+        let owner: UUID? = current
+        return try ModelContext(container)
+            .fetchCount(FetchDescriptor<PendingCapture>(predicate: #Predicate { $0.accountID == owner }))
     }
 
     func deleteAll() async throws {
         let ctx = ModelContext(container)
-        for row in try ctx.fetch(FetchDescriptor<PendingCapture>()) {
+        // Rows nobody owns go too: no account could ever send or see them.
+        let owner = account.owner
+        let descriptor = FetchDescriptor<PendingCapture>(
+            predicate: #Predicate { $0.accountID == owner || $0.accountID == nil },
+        )
+        for row in try ctx.fetch(descriptor) {
             ctx.delete(row)
         }
         try ctx.save()
