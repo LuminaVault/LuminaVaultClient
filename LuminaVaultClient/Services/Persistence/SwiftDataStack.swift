@@ -10,6 +10,9 @@ enum SwiftDataStack {
     /// `Documents/default.store`. Fails loudly at launch if the container
     /// cannot be constructed — there is no graceful degradation for a
     /// missing local store; the app needs it to function offline.
+    ///
+    /// Every model in this file has to be listed here. Another container
+    /// needs a file of its own, like `CaptureQueue.makeProductionContainer`.
     @MainActor
     static func makePersistent() -> ModelContainer {
         do {

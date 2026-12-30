@@ -222,8 +222,12 @@ actor CaptureQueue: CaptureQueueProtocol {
     /// Convenience initializer used by the production app — creates an
     /// on-disk SwiftData store for `PendingCapture` rows. Tests use the
     /// in-memory `ModelConfiguration` overload below.
+    ///
+    /// A file of its own, not the default one `SwiftDataStack` uses: opening
+    /// a store removes the tables of models it was not opened with, so two
+    /// containers on one file delete each other's rows.
     static func makeProductionContainer() throws -> ModelContainer {
-        try ModelContainer(for: PendingCapture.self)
+        try ModelContainer(for: PendingCapture.self, configurations: ModelConfiguration("Captures"))
     }
 
     static func makeInMemoryContainer() throws -> ModelContainer {
