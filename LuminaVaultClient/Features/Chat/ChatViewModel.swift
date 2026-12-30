@@ -691,6 +691,11 @@ final class ChatViewModel {
             jobProposal = nil
             reminderProposal = nil
             streamTask?.cancel()
+            // Skills run on the server, so in Private the command stays here.
+            guard !isPrivate else {
+                phase = .failed(message: HybridExecutionCoordinator.unavailableInPrivate)
+                return
+            }
             streamTask = Task { [weak self] in
                 await self?.runSlashCommand(trimmed)
             }
@@ -739,7 +744,9 @@ final class ChatViewModel {
 
     /// Suggestions for the current draft; empty unless it is a bare `/word`.
     func slashSuggestions(for draft: String) -> [SlashSuggestion] {
-        guard skillsClient != nil else { return [] }
+        // The saved profile, because this chat takes it over only on a send.
+        let profile = savedHybridSettings?().profile ?? hybridProfile
+        guard skillsClient != nil, profile != .private else { return [] }
         return SlashCommandCatalog.matches(for: draft, in: slashCommands)
     }
 
