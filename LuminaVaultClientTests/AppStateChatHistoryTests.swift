@@ -1,9 +1,9 @@
 // LuminaVaultClient/LuminaVaultClientTests/AppStateChatHistoryTests.swift
 //
 // Chats kept on this device belong to one account and end with its session.
-@testable import LuminaVaultClient
 import LuminaVaultShared
 import XCTest
+@testable import LuminaVaultClient
 
 @MainActor
 final class AppStateChatHistoryTests: XCTestCase {
@@ -93,21 +93,21 @@ final class AppStateChatHistoryTests: XCTestCase {
         refreshToken: "refresh-token-stub",
         expiresIn: 3600,
         mfaRequired: nil,
-        mfaChallengeId: nil
+        mfaChallengeId: nil,
     )
 
     private func launch() -> AppState {
         let dir = tempDir!
         return AppState(
             keychain: KeychainService(service: "test.chat-history.\(UUID().uuidString)"),
-            makeChatHistory: { ChatHistoryStore(baseURL: dir) }
+            makeChatHistory: { ChatHistoryStore(baseURL: dir) },
         )
     }
 
     private func chat(_ text: String) -> ChatHistoryStore.Snapshot {
         .init(
             id: UUID(), transport: .memoryGrounded,
-            messages: [.init(role: .user, content: text)], updatedAt: Date()
+            messages: [.init(role: .user, content: text)], updatedAt: Date(),
         )
     }
 

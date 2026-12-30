@@ -1,5 +1,5 @@
-@testable import LuminaVaultClient
 import XCTest
+@testable import LuminaVaultClient
 
 final class NoteTextTests: XCTestCase {
     func testKeepsTheTextWithTheVersionOfItsBytes() throws {

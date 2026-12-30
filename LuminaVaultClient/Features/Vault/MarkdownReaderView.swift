@@ -25,6 +25,10 @@ struct MarkdownReaderView: View {
 
     /// What was last loaded or saved; nil until a note has been read.
     @State private var loaded: NoteText?
+    /// The file as last read or saved. `file` is what the list that opened
+    /// this note knew, which can be older.
+    @State private var details: VaultFileDTO?
+    @State private var detailsSettled = false
     @State private var isMarkdown = false
     /// The file itself, when it is a picture.
     @State private var imageFile: UIImage?
@@ -34,23 +38,15 @@ struct MarkdownReaderView: View {
 
     // Edit state
     @State private var isEditing = false
-    @State private var draftBody: String = ""
+    @State private var draft = NoteDraft()
+    @State private var showDiscardConfirm = false
     /// Backlog E5.3: the cursor in the body editor, for `[[` suggestions.
     @State private var draftSelection: TextSelection?
     @State private var linkSuggestions: WikilinkSuggestionModel?
     /// Backlog E5.4: the formatting bar shows only while the body has focus.
     @FocusState private var bodyFocused: Bool
-    @State private var draftTitle: String = ""
-    @State private var draftTagsText: String = ""
-    @State private var draftIsTodo = false
-    @State private var draftDone = false
-    @State private var draftHasDue = false
-    @State private var draftDueAt: Date = .now.addingTimeInterval(3600)
     @State private var saving = false
     @State private var showDeleteConfirm = false
-    /// What the draft started from (E5.4). Kept apart from `loaded`, which a
-    /// reload can move on while the editor is open.
-    @State private var draftBase: NoteText?
     @State private var showConflict = false
     /// Backlog E4.5: the version history sheet.
     @State private var showHistory = false
@@ -74,6 +70,7 @@ struct MarkdownReaderView: View {
     }
 
     private var rawText: String? { loaded?.text }
+    private var metadata: VaultNoteMetadataDTO? { (details ?? file).metadata }
 
     /// Only text/markdown notes are editable, and only when an upload client
     /// is available to persist the edit.
@@ -82,7 +79,7 @@ struct MarkdownReaderView: View {
     }
 
     private var displayTitle: String {
-        VaultFileDisplay.title(for: file)
+        VaultFileDisplay.title(for: details ?? file)
     }
 
     var body: some View {
@@ -105,12 +102,20 @@ struct MarkdownReaderView: View {
         .lvBackground()
         .navigationTitle(isEditing ? "Edit" : "Note")
         .navigationBarTitleDisplayMode(.inline)
+        // Also turns off the back swipe, which cannot stop to ask.
+        .navigationBarBackButtonHidden(isEditing)
+        .interactiveDismissDisabled(isEditing)
         .toolbar { toolbarContent }
+        .alert("Discard your changes?", isPresented: $showDiscardConfirm) {
+            Button("Discard", role: .destructive) { isEditing = false }
+            Button("Keep editing", role: .cancel) {}
+        }
         .confirmationDialog("Delete this note?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await deleteNote() } }
             Button("Cancel", role: .cancel) {}
         }
         .task { await load() }
+        .task { await loadDetails() }
         // Separate from `load()` so the note body never waits on its links.
         .task(id: isMarkdown) { if isMarkdown { await loadLinks() } }
         .task(id: isMarkdown) { if isMarkdown { await loadProperties() } }
@@ -134,6 +139,7 @@ struct MarkdownReaderView: View {
             ) { _ in
                 Task {
                     await load()
+                    await loadDetails()
                     if isMarkdown {
                         await loadLinks()
                         await loadProperties()
@@ -184,7 +190,7 @@ struct MarkdownReaderView: View {
                     .disabled(saving)
                 } else {
                     Menu {
-                        if loaded != nil {
+                        if loaded != nil, detailsSettled {
                             Button { beginEditing() } label: { Label("Edit", systemImage: "pencil") }
                         }
                         Button(role: .destructive) { showDeleteConfirm = true } label: {
@@ -197,7 +203,10 @@ struct MarkdownReaderView: View {
             }
             if isEditing {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { isEditing = false }
+                    Button("Cancel") {
+                        if draft.hasChanges { showDiscardConfirm = true } else { isEditing = false }
+                    }
+                    .disabled(saving)
                 }
             }
         }
@@ -208,15 +217,15 @@ struct MarkdownReaderView: View {
     @ViewBuilder
     private var reader: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            if file.metadata?.isTodo == true {
-                Image(systemName: (file.metadata?.done == true) ? "checkmark.circle.fill" : "circle")
+            if metadata?.isTodo == true {
+                Image(systemName: (metadata?.done == true) ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(palette.glowPrimary)
                     .font(.system(size: 20))
             }
             Text(displayTitle)
                 .lvFont(.title)
                 .foregroundStyle(palette.textPrimary)
-                .strikethrough(file.metadata?.done == true, color: palette.textSecondary)
+                .strikethrough(metadata?.done == true, color: palette.textSecondary)
         }
 
         if showsProperties {
@@ -232,7 +241,12 @@ struct MarkdownReaderView: View {
         } else if let error {
             Text(error).font(.system(size: 13)).foregroundStyle(.red.opacity(0.85))
             if loaded == nil {
-                Button("Try again") { Task { await load() } }
+                Button("Try again") {
+                    Task {
+                        await load()
+                        await loadDetails()
+                    }
+                }
             }
         } else if let rawText, isMarkdown {
             WikilinkMarkdownView(
@@ -273,10 +287,10 @@ struct MarkdownReaderView: View {
         // `ForEach(tags, id: \.self)` below needs unique elements; note
         // frontmatter can repeat a tag, and rendering "#work #work" is a bug
         // regardless of how it is keyed.
-        let tags = Array((file.metadata?.tags ?? []).uniqued())
-        if !tags.isEmpty || file.metadata?.dueAt != nil {
+        let tags = Array((metadata?.tags ?? []).uniqued())
+        if !tags.isEmpty || metadata?.dueAt != nil {
             HStack(spacing: 8) {
-                if let due = file.metadata?.dueAt {
+                if let due = metadata?.dueAt {
                     Label(due.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(palette.glowPrimary)
@@ -296,19 +310,19 @@ struct MarkdownReaderView: View {
 
     @ViewBuilder
     private var editor: some View {
-        TextField("Title", text: $draftTitle)
+        TextField("Title", text: $draft.title)
             .font(.system(size: 20, weight: .heavy))
             .foregroundStyle(palette.textPrimary)
             .textInputAutocapitalization(.sentences)
 
-        TextEditor(text: $draftBody, selection: $draftSelection)
+        TextEditor(text: $draft.body, selection: $draftSelection)
             .font(.system(size: 15))
             .foregroundStyle(palette.textPrimary)
             .frame(minHeight: 220, alignment: .topLeading)
             .scrollContentBackground(.hidden)
             .padding(8)
             .background(RoundedRectangle(cornerRadius: 12).fill(palette.surface))
-            .onChange(of: draftBody) { refreshLinkSuggestions() }
+            .onChange(of: draft.body) { refreshLinkSuggestions() }
             .onChange(of: draftSelection) { refreshLinkSuggestions() }
             .focused($bodyFocused)
             .toolbar {
@@ -333,7 +347,7 @@ struct MarkdownReaderView: View {
             WikilinkSuggestionsRow(suggestions: linkSuggestions.suggestions) { acceptLinkSuggestion($0) }
         }
 
-        TextField("tags, comma, separated", text: $draftTagsText)
+        TextField("tags, comma, separated", text: $draft.tagsText)
             .font(.system(size: 14))
             .foregroundStyle(palette.textPrimary)
             .autocorrectionDisabled()
@@ -341,24 +355,24 @@ struct MarkdownReaderView: View {
             .padding(10)
             .background(RoundedRectangle(cornerRadius: 10).fill(palette.surface))
 
-        Toggle(isOn: $draftIsTodo) {
+        Toggle(isOn: $draft.isTodo) {
             Text("Make this a todo").lvFont(.body).foregroundStyle(palette.textPrimary)
         }
         .tint(palette.glowPrimary)
 
-        if draftIsTodo {
-            Toggle(isOn: $draftDone) {
+        if draft.isTodo {
+            Toggle(isOn: $draft.done) {
                 Text("Done").lvFont(.body).foregroundStyle(palette.textPrimary)
             }
             .tint(palette.glowPrimary)
 
-            Toggle(isOn: $draftHasDue) {
+            Toggle(isOn: $draft.hasDue) {
                 Text("Due date + reminder").lvFont(.body).foregroundStyle(palette.textPrimary)
             }
             .tint(palette.glowPrimary)
 
-            if draftHasDue {
-                DatePicker("Due", selection: $draftDueAt, in: Date()...)
+            if draft.hasDue {
+                DatePicker("Due", selection: $draft.dueAt, in: Date()...)
                     .datePickerStyle(.compact)
                     .tint(palette.glowPrimary)
                     .foregroundStyle(palette.textPrimary)
@@ -371,8 +385,8 @@ struct MarkdownReaderView: View {
     /// The cursor when nothing is selected; nil for a range or a stale index.
     private var draftCursor: String.Index? {
         guard let draftSelection, case let .selection(range) = draftSelection.indices,
-              range.isEmpty, range.lowerBound <= draftBody.endIndex,
-              range.lowerBound.samePosition(in: draftBody) != nil
+              range.isEmpty, range.lowerBound <= draft.body.endIndex,
+              range.lowerBound.samePosition(in: draft.body) != nil
         else { return nil }
         return range.lowerBound
     }
@@ -380,7 +394,7 @@ struct MarkdownReaderView: View {
     /// Backlog E5.4: applies a toolbar action to the body at the selection.
     /// Without a known selection it acts at the end of the note.
     private func format(_ action: MarkdownFormatting.Action) {
-        let body = draftBody
+        let body = draft.body
         var selection = MarkdownFormatting.Selection.cursor(body.count)
         if let draftSelection, case let .selection(range) = draftSelection.indices,
            range.upperBound <= body.endIndex,
@@ -392,7 +406,7 @@ struct MarkdownReaderView: View {
             )
         }
         let (text, out) = MarkdownFormatting.apply(action, to: body, selection: selection)
-        draftBody = text
+        draft.body = text
         let lower = text.index(text.startIndex, offsetBy: out.lower)
         let upper = text.index(text.startIndex, offsetBy: out.upper)
         draftSelection = out.lower == out.upper
@@ -401,58 +415,32 @@ struct MarkdownReaderView: View {
     }
 
     private func refreshLinkSuggestions() {
-        linkSuggestions?.update(text: draftBody, cursor: draftCursor)
+        linkSuggestions?.update(text: draft.body, cursor: draftCursor)
     }
 
     private func acceptLinkSuggestion(_ suggestion: WikilinkSuggestionModel.Suggestion) {
         guard let cursor = draftCursor,
-              let (text, offset) = linkSuggestions?.accept(suggestion, text: draftBody, cursor: cursor)
+              let (text, offset) = linkSuggestions?.accept(suggestion, text: draft.body, cursor: cursor)
         else { return }
-        draftBody = text
+        draft.body = text
         draftSelection = TextSelection(insertionPoint: text.index(text.startIndex, offsetBy: offset))
     }
 
     private func beginEditing() {
         guard let loaded else { return }
-        draftBase = loaded
         linkSuggestions = isMarkdown ? WikilinkSuggestionModel(vaultClient: vaultClient) : nil
         draftSelection = nil
-        draftBody = loaded.text
-        draftTitle = file.metadata?.title ?? ""
-        draftTagsText = (file.metadata?.tags ?? []).joined(separator: ", ")
-        draftIsTodo = file.metadata?.isTodo ?? false
-        draftDone = file.metadata?.done ?? false
-        if let due = file.metadata?.dueAt {
-            draftHasDue = true
-            draftDueAt = due
-        } else {
-            draftHasDue = false
-        }
+        draft = NoteDraft(note: loaded, metadata: metadata)
         isEditing = true
-    }
-
-    private func currentMetadata() -> VaultNoteMetadataDTO {
-        let tags = draftTagsText
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        let title = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        return VaultNoteMetadataDTO(
-            title: title.isEmpty ? nil : title,
-            tags: tags.isEmpty ? nil : tags,
-            isTodo: draftIsTodo ? true : nil,
-            done: draftIsTodo ? draftDone : nil,
-            dueAt: (draftIsTodo && draftHasDue) ? draftDueAt : nil,
-        )
     }
 
     /// `overwrite` skips the version check: the user chose to keep their
     /// version after a conflict.
     private func save(overwrite: Bool = false) async {
-        guard let uploadClient, let draftBase, let data = draftBody.data(using: .utf8) else { return }
+        guard let uploadClient, let base = draft.base, let data = draft.body.data(using: .utf8) else { return }
         saving = true
         defer { saving = false }
-        let metadata = currentMetadata()
+        let metadata = draft.metadata
         do {
             // In place, at the note's own path: an upload would refile a
             // nested note (an imported `lore/people/ada.md`) as `lore/ada.md`.
@@ -461,9 +449,10 @@ struct MarkdownReaderView: View {
                 contentType: "text/markdown",
                 relativePath: file.path,
                 metadata: metadata,
-                ifMatch: overwrite ? nil : NoteVersion.ifMatch(draftBase.sha),
+                ifMatch: overwrite ? nil : NoteVersion.ifMatch(base.sha),
             )
             loaded = NoteText(data: data)
+            details = (details ?? file).with(metadata: metadata)
             // Reschedule the local reminder off the new due/done state.
             await NoteReminderScheduler.shared.reschedule(
                 noteID: file.id,
@@ -485,9 +474,10 @@ struct MarkdownReaderView: View {
     /// Conflict, "load the other version": the draft goes to the clipboard so
     /// nothing typed is lost, then the reader shows what is on the server.
     private func copyDraftAndReload() async {
-        UIPasteboard.general.string = draftBody
+        UIPasteboard.general.string = draft.body
         isEditing = false
         await load()
+        await loadDetails()
     }
 
     private func deleteNote() async {
@@ -527,6 +517,24 @@ struct MarkdownReaderView: View {
         } catch {
             self.error = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
+    }
+
+    /// The title, tags and to-do state now on the server. Edit waits for them,
+    /// because a save sends them all back. When they cannot be read within a
+    /// few seconds, the ones at hand are used. Leaves an open draft alone.
+    private func loadDetails() async {
+        guard isEditable, !isEditing else { return }
+        detailsSettled = false
+        let giveUp = Task {
+            try await Task.sleep(for: .seconds(5))
+            detailsSettled = true
+        }
+        defer { giveUp.cancel() }
+        let found = try? await vaultClient.listFiles(spaceSlug: nil, q: file.path, before: nil, after: nil, limit: 20)
+        // Too late: an edit may have started, or saved, since.
+        guard !detailsSettled else { return }
+        if let latest = found?.files.first(where: { $0.path == file.path }) { details = latest }
+        detailsSettled = true
     }
 
     /// Backlog E8.5. Silent on failure: the note reads fine without them.
