@@ -10,7 +10,7 @@ import XCTest
 @MainActor
 final class ChatViewModelVoiceTests: XCTestCase {
 
-    func testTypedSendDoesNotSpeak() async throws {
+    func testTypedSendDoesNotSpeak() async {
         let synth = StubSpeechSynthesizer()
         let voice = VoiceModeController(
             recognizer: StubSpeechRecognizer(available: true, authorized: true),
@@ -26,13 +26,13 @@ final class ChatViewModelVoiceTests: XCTestCase {
 
         vm.composer = "What's up?"
         vm.send()
-        try await Task.sleep(for: .milliseconds(200))
+        await waitForTurnToEnd(vm, messageCount: 2)
 
         XCTAssertEqual(vm.messages.last?.role, .assistant)
         XCTAssertEqual(synth.spokenTexts, [], "typed prompts must not trigger TTS")
     }
 
-    func testVoiceSendAutoSpeaksAssistantReply() async throws {
+    func testVoiceSendAutoSpeaksAssistantReply() async {
         let synth = StubSpeechSynthesizer()
         let voice = VoiceModeController(
             recognizer: StubSpeechRecognizer(available: true, authorized: true),
@@ -47,13 +47,13 @@ final class ChatViewModelVoiceTests: XCTestCase {
         )
 
         vm.sendVoiceTranscript("how are you")
-        try await Task.sleep(for: .milliseconds(200))
+        await waitForTurnToEnd(vm, messageCount: 2)
 
         XCTAssertEqual(vm.messages.last?.content, "all good")
         XCTAssertEqual(synth.spokenTexts, ["all good"])
     }
 
-    func testVoiceSendFollowedByTypedSendDoesNotKeepSpeaking() async throws {
+    func testVoiceSendFollowedByTypedSendDoesNotKeepSpeaking() async {
         let synth = StubSpeechSynthesizer()
         let voice = VoiceModeController(
             recognizer: StubSpeechRecognizer(available: true, authorized: true),
@@ -68,14 +68,28 @@ final class ChatViewModelVoiceTests: XCTestCase {
         )
 
         vm.sendVoiceTranscript("voice prompt")
-        try await Task.sleep(for: .milliseconds(200))
+        await waitForTurnToEnd(vm, messageCount: 2)
         XCTAssertEqual(synth.spokenTexts, ["first"])
 
         vm.composer = "typed prompt"
         vm.send()
-        try await Task.sleep(for: .milliseconds(200))
+        await waitForTurnToEnd(vm, messageCount: 4)
 
         XCTAssertEqual(synth.spokenTexts, ["first"], "second reply (typed) must not be spoken")
+    }
+
+    /// Waits for the reply itself: on a busy CI runner it can land seconds
+    /// after the send. The view model adds the reply, speaks it and goes idle
+    /// in one main-actor step, so the silent cases are settled here too.
+    private func waitForTurnToEnd(
+        _ vm: ChatViewModel,
+        messageCount: Int,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+    ) async {
+        await waitUntil("the reply to land", timeout: .seconds(30), file: file, line: line) {
+            vm.phase == .idle && vm.messages.count == messageCount && vm.messages.last?.role == .assistant
+        }
     }
 }
 
