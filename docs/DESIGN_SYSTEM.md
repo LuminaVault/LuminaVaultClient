@@ -20,7 +20,7 @@ Two registers, and which one a screen is in is not a taste call — it follows f
 
 - **Deep cosmic backdrop** — black → cyan aurora → amber bottom-leading wash → starfield.
 - **Volumetric glow** on interactive surfaces; cyan is primary, amber is reserved for premium CTAs.
-- **Glassmorphism** for content surfaces — translucent fills, hairline gradient strokes, subtle inner highlights.
+- **Solid surfaces** for content: a `surface` fill and a hairline `surfaceStroke`. Glass is for bars, toolbars and sheets only (owner, 2027-01-02: the UI rules in `AGENTS.md`).
 - **Mascot as hero** — Hermie renders large on Onboarding and empty states; small on chat assistant rows.
 - **Custom illustrated icons** (`Lumina/Icons/*`); SF Symbols for system affordances, and for every tab glyph.
 
@@ -127,7 +127,7 @@ Full source: `LuminaVaultClient/Utilities/LVPalette.swift`.
 
 ## 4. Typography (`LVTypography`)
 
-`LuminaVaultClient/Utilities/LVTypography.swift` is the typography scale. Every token maps to a `Font.TextStyle` so it scales with Dynamic Type automatically (except `.hero` and `.button`, which are visual anchors and stay fixed).
+`LuminaVaultClient/Utilities/LVTypography.swift` is the typography scale. Every token maps to a `Font.TextStyle` so it scales with Dynamic Type automatically (except `.hero`, which sizes glyphs). `.button` and `.otp` are still fixed in the code and must scale too (owner, 2027-01-02: the UI rules in `AGENTS.md`).
 
 Apply with `.font(LVTypography.button.font)`, `Text(...).lv(.title)`, or `.lvFont(.body)`.
 
@@ -145,8 +145,8 @@ Apply with `.font(LVTypography.button.font)`, `Text(...).lv(.title)`, or `.lvFon
 | `.footnote`     | `.footnote`                            | Helper text below inputs                           |
 | `.caption`      | `.caption`                             | Captions, tab-bar text                             |
 | `.microTag`     | `.caption2` semibold                   | Micro tags, env badges                             |
-| `.button`       | 13pt heavy (fixed)                     | Primary CTA labels (`LVButton`)                    |
-| `.otp`          | 18pt bold monospacedDigit (fixed)      | OTP entry, code displays                           |
+| `.button`       | 13pt heavy (fixed today; must scale)   | Primary CTA labels (`LVButton`)                    |
+| `.otp`          | 18pt bold monospacedDigit (same)       | OTP entry, code displays                           |
 | `.mono`         | `.body` monospaced                     | Code blocks, server URLs, identifiers              |
 
 ### Migration
@@ -169,7 +169,7 @@ Common rewrites:
 
 Reusable view modifiers that read `\.lvPalette`. All are palette-aware — they automatically restyle when the user switches theme.
 
-**Where they are allowed (2026-09-17, ADR 0001).** `lvGlassCard`, `lvGlowStroke`, `lvAuroraGoldRing`, `lvParticleBackground`, `lvPulse` and `lvGlowPress` are valid on **onboarding, the paywall, empty states and `CaptureSheet`** — surfaces that are a moment rather than a place. They are **not** valid on a tab root, a `List` row, a `Form`, or anything in a navigation or tab bar. Those use system materials, `Color(.secondarySystemGroupedBackground)` and the tint; see §13.
+**Where they are allowed (2026-09-17, ADR 0001; `lvGlassCard` taken off the list 2027-01-02).** `lvGlowStroke`, `lvAuroraGoldRing`, `lvParticleBackground`, `lvPulse` and `lvGlowPress` are valid on **onboarding, the paywall, empty states and `CaptureSheet`** — surfaces that are a moment rather than a place. They are **not** valid on a tab root, a `List` row, a `Form`, or anything in a navigation or tab bar. Those use `Color(.secondarySystemGroupedBackground)` and the tint, with system materials on bars only; see §13. `lvGlassCard` is not for new content anywhere: use a solid `surface` fill.
 
 The starfield + aurora scene backdrop, the gold ring on tab content, and the particle field are no longer part of the tab-surface story at all: the five tab roots are plain grouped lists on the system background.
 
@@ -188,6 +188,7 @@ ScrollView { ... }.lvBackground()
 
 `View+LVGlass.swift`
 
+- **On its way out:** the UI rules allow no glass on content cards. Don't use it in new code.
 - `.ultraThinMaterial` + `surface` tint + subtle top highlight.
 - Gradient stroke from `surfaceStroke` → `glowPrimary.opacity(0.25)` → clear.
 - Outer shadow stack: `glowPrimary @ 0.45 × intensity`, `glowSecondary @ 0.18 × intensity`.
@@ -208,7 +209,7 @@ VStack { ... }.padding().lvGlassCard()
 
 - 1.5pt linear-gradient stroke `palette.accent → palette.glowPrimary.opacity(0.5) → palette.accent`.
 - Outer shadow stack: `palette.accent @ 0.4 × intensity` @ 12pt, `palette.glowPrimary @ 0.18 × intensity` @ 28pt.
-- **Reserve for the single most important CTA on an onboarding, paywall or empty-state screen** (Onboarding "Start", paywall "Continue"). Multiple gold rings per screen flattens the hierarchy. Never on a tab root — Home's "Sync & Learn" is a plain list row now.
+- **Reserve for the single most important CTA on an onboarding, paywall or empty-state screen** (Onboarding "Start", or the paywall button that names the plan or trial it starts). Multiple gold rings per screen flattens the hierarchy. Never on a tab root — Home's "Sync & Learn" is a plain list row now.
 - Defaults: `cornerRadius: 20`, `intensity: 1.0`.
 - Composes with `palette.surface` fill underneath; does not paint the fill itself.
 
@@ -257,7 +258,7 @@ Prefix convention: all SwiftUI components are `LV*`. (Earlier `HV*` files were r
 | Component       | File                                            | Notes |
 |-----------------|-------------------------------------------------|-------|
 | `LVButton`      | `Components/LVButton.swift`                     | Primary CTA. Heavy-weight label. Apply `.lvGlowPress()` for tap feedback. |
-| `LVTextField`   | `Components/LVTextField.swift`                  | Standard text input with floating-style label (12pt). |
+| `LVTextField`   | `Components/LVTextField.swift`                  | Standard text input with floating-style label (12pt today; `.caption`, so it scales). |
 | `LVSecureField` | `Components/LVSecureField.swift`                | Password input, same chrome as `LVTextField`. |
 | `OTPFieldRow`   | `Components/OTPFieldRow.swift`                  | 6-digit OTP entry — used in phone auth + password reset. |
 | `SSOButton`     | `Components/SSOButton.swift`                    | Single SSO provider button. |
@@ -573,7 +574,7 @@ Tab glyphs are SF Symbols, sized and tinted by the system. The wordmark does not
 
 ### 13.7 Toolbars
 
-**One primary action per screen**, at the trailing edge:
+**One primary action per screen**, within reach of the thumb (owner, 2027-01-02: the UI rules in `AGENTS.md`). Its new place waits for the owner's approval; until then it stays at the trailing edge:
 
 - Capture `+` on Spaces, Brain and Insights, via `.captureToolbarItem()`. Home has none — its composer is the entry.
 - **New chat** on AI, which is that tab's create action instead.
@@ -585,7 +586,7 @@ Leading edge is for navigation, plus Home's Settings entry point.
 ### 13.8 What does not go on a tab surface
 
 - Wordmarks, brand headers, mascots-as-chrome.
-- Decorative ordinals, kickers, mono small-caps eyebrows (§14 is for marketing and onboarding copy, not for list headers).
+- Decorative ordinals, kickers, mono small-caps eyebrows. No surface has them any more (§14).
 - Glows, glass, gold rings, particle fields, starfields, aurora backdrops (§5).
 - Floating buttons over the tab bar. This ban does not cover the Quick Assistant card (§13.9): it is a transient modal opened by long-pressing the AI tab, gone when it is dismissed, and it leaves no control over the bar.
 - A second control that duplicates one the navigation bar already offers — `.searchable` is the search field; a drawn one underneath it is a bug.
@@ -594,16 +595,15 @@ Leading edge is for navigation, plus Home's Settings entry point.
 
 Onboarding, the paywall, empty states, `CaptureSheet`, the Quick Assistant card and the Brain tab's Constellation. The Constellation is an owner-approved exception: it is the product's signature view of the vault, and it is opt-in behind the 2D / Constellation switch. These are moments rather than places: they are entered deliberately, they are not scrolled through daily, and the language in §5 and §14 is what makes them feel like the product rather than a settings screen. Match the energy of the HER-299 reference frames there, and nowhere else.
 
-**Quick Assistant card** (`Features/QuickAssistant/QuickAssistantCard.swift`). Long-pressing the AI tab opens it over whatever is on screen; iPad has no trigger. A black dim, then a floating `lvGlassCard` at `LVRadius.sheet` with a soft, slowly breathing halo in `glowPrimary`, `glowSecondary` and `accent`. The halo holds still under Reduce Motion (§8). It sits above the tab bar, or just above the keyboard while the field is focused. It is not a sheet: tapping the dim or the VoiceOver escape gesture closes it, and anything about to present a sheet closes it first. The field and `MicHoldButton` wait for the user; opening it never starts listening.
+**Quick Assistant card** (`Features/QuickAssistant/QuickAssistantCard.swift`). Long-pressing the AI tab opens it over whatever is on screen; iPad has no trigger. A black dim, then a floating card at `LVRadius.sheet` (solid `surfaceElevated`; `lvGlassCard` in the code until it is changed) with a soft, slowly breathing halo in `glowPrimary`, `glowSecondary` and `accent`. The halo holds still under Reduce Motion (§8). It sits above the tab bar, or just above the keyboard while the field is focused. It is not a sheet: tapping the dim or the VoiceOver escape gesture closes it, and anything about to present a sheet closes it first. The field and `MicHoldButton` wait for the user; opening it never starts listening.
 
-## 14. Motif Kit & Kickers (identity-deepening pass, 2026-07)
+## 14. Motif Kit (identity-deepening pass, 2026-07)
 
-Cross-platform layer that makes the cyanGold identity pervasive. **iOS scope since 2026-09-17: §13.9 surfaces only** — kickers, sigil frames, seams and constellation backdrops do not belong on a tab root or in a list. The web app is unaffected. Same vocabulary on both surfaces; web classes live in `LuminaVaultWebApp/src/lib/theme/palette.css`, iOS counterparts below. All iOS motifs read `palette.*` slots — never hardcode cyan/amber (nebula/solar must keep working).
+Cross-platform layer that makes the cyanGold identity pervasive. **iOS scope since 2026-09-17: §13.9 surfaces only** — sigil frames, seams and constellation backdrops do not belong on a tab root or in a list. The web app is unaffected. **Kickers left the kit on both platforms, and glass cards left it on iOS** (owner, 2027-01-02: the UI rules in `AGENTS.md`); the code still has them. Same vocabulary on both surfaces; web classes live in `LuminaVaultWebApp/src/lib/theme/palette.css`, iOS counterparts below. All iOS motifs read `palette.*` slots — never hardcode cyan/amber (nebula/solar must keep working).
 
 | Motif | iOS | Web |
 |---|---|---|
-| Kicker (mono small-caps eyebrow with amber tick) | `LVKickerLabel("Vault / Connections")`, `LVTypography.kicker` | `.lv-kicker` |
-| Glass card | `lvGlassCard` (existing) | `.lv-glass-card` |
+| Glass card | *(not for content any more)* | `.lv-glass-card` |
 | Sigil frame (sealed-card corner ticks) | `.lvSigilFrame(cornerRadius:)` | `.lv-sigil-frame` |
 | Vault seam (hairline divider, warm center) | `LVVaultSeam` / `lvVaultSeam()` | `.lv-vault-seam` |
 | Constellation dot grid | `lvConstellationBackdrop(spacing:)` | `.lv-constellation` |
@@ -612,11 +612,11 @@ Cross-platform layer that makes the cyanGold identity pervasive. **iOS scope sin
 | Starfield (dark-only ambient) | *(deleted 2026-09-17 — iOS has no counterpart)* | `.lv-starfield` |
 | Capture-lifecycle pulse | `View+LVPulse` (existing) | `.lv-node-pulse` |
 
-Rules: one lumen ring per view (amber = premium signal). Kickers are for eyebrows/system labels, not body copy. Motion mirrors product states (capture → embed → recalled; Hermie `.thinking` = agent working) and always respects reduced motion.
+Rules: one lumen ring per view (amber = premium signal). Labels are sentence case, in the interface font. Motion mirrors product states (capture → embed → recalled; Hermie `.thinking` = agent working) and always respects reduced motion.
 
 ## 15. Domain Language Glossary
 
-Applied in eyebrows, empty states, onboarding, marketing — never nav labels. Web source of truth: `LuminaVaultWebApp/src/lib/brand/copy.ts`; iOS: `BrandCopy`.
+Applied in empty states, onboarding, marketing — never nav labels. Web source of truth: `LuminaVaultWebApp/src/lib/brand/copy.ts`; iOS: `BrandCopy`.
 
 - **Vault** — the encrypted store ("Unseal your vault")
 - **Lumen** — one captured memory fragment / graph node ("1,204 lumens")
