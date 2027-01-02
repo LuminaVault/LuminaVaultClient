@@ -44,7 +44,10 @@ nonisolated struct BrainGraphRequest: Equatable, Sendable {
             if kind == .similar { return similar }
             return !(isFocused && !isAuthor && kind == .author)
         }
-        var pairs: [(String, String)] = [("links", links.map(\.rawValue).joined(separator: ","))]
+        var pairs: [(String, String)] = [
+            ("links", links.map(\.rawValue).joined(separator: ",")),
+            ("includeSystem", "false")
+        ]
         if isFocused, let focus {
             pairs.append(("focus", focus))
             pairs.append(("depth", String(isAuthor ? 1 : depth)))

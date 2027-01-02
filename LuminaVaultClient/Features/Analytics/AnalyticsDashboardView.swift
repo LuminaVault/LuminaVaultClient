@@ -22,74 +22,13 @@ struct AnalyticsDashboardView: View {
 
     var body: some View {
         List {
-            memoryHealthSection
-            usageSection
             recommendationsSection
             trendsSection
-            modelsSection
             patternsSection
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.bottom, 96, for: .scrollContent)
         .task { await vm.load() }
-    }
-
-    // MARK: - Memory health
-
-    @ViewBuilder
-    private var memoryHealthSection: some View {
-        if let health = vm.overview?.memoryHealth {
-            Section("Memory health") {
-                LabeledContent("Score") {
-                    Text("\(health.score) / 100")
-                        .monospacedDigit()
-                }
-                .accessibilityLabel("Memory health \(health.score) out of 100")
-
-                ForEach(health.components, id: \.key) { component in
-                    VStack(alignment: .leading, spacing: 8) {
-                        LabeledContent(component.title) {
-                            Text("\(component.score)%")
-                                .monospacedDigit()
-                        }
-                        ProgressView(value: Double(component.score), total: 100)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-
-                DisclosureGroup("How this score works") {
-                    Text("Freshness contributes 35% and decays with a 30-day half-life. Engagement contributes 25% from useful access and retrieval. Organization contributes 20% from tags and filing. Review readiness contributes 20% from recently reviewed, approved knowledge.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    // MARK: - Usage
-
-    @ViewBuilder
-    private var usageSection: some View {
-        if let summary = vm.overview?.summary {
-            // `Text(_:format:)` rather than a pre-formatted string: the
-            // formatter then follows the environment locale, which is what
-            // the rest of the row does and what keeps a snapshot from
-            // reading the host's regional settings.
-            Section("Usage") {
-                LabeledContent("AI requests") {
-                    Text(summary.aiRequests, format: .number)
-                }
-                LabeledContent("Tokens") {
-                    Text(summary.tokensIn + summary.tokensOut, format: .number)
-                }
-                LabeledContent("Cost") {
-                    Text(dollars(summary.estimatedCostUsdMicros), format: .currency(code: "USD"))
-                }
-            }
-        }
-    }
-
-    private func dollars(_ micros: Int64) -> Double {
-        Double(micros) / 1_000_000.0
     }
 
     // MARK: - Recommended

@@ -21,12 +21,11 @@ struct HomeGlanceStrip: View {
     let toRevisit: Count
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            tile("Saved", memoriesToday) { "\($0)" }
-            tile("Streak", streakDays) { "\($0)d" }
-            tile("To revisit", toRevisit) { "\($0)" }
-        }
-        .padding(.vertical, 4)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                tile("Saved", memoriesToday) { $0.formatted(.number) }
+                tile("To revisit", toRevisit) { $0.formatted(.number) }
+            }
+            .padding(.vertical, 4)
     }
 
     @ViewBuilder

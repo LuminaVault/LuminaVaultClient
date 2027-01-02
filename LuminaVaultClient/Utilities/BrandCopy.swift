@@ -4,14 +4,14 @@ import Foundation
 /// Marketing repositioning = edit here, not in individual views.
 enum BrandCopy {
     /// Primary motto shown under the app name.
-    static let motto = "Infra brain for AI agents."
+    static let motto = "Your calm Markdown second brain."
 
     /// Dashboard status line once the vault is reachable.
-    static let brainOnline = "Your infra brain is online."
+    static let brainOnline = "Your vault is ready."
 
     /// Vault creation hero line.
-    static let createVault = "Let's build your agent's brain."
+    static let createVault = "Set up your second brain."
 
     /// SOUL quiz confirmation title.
-    static let soulConfirmTitle = "Your agent, in your voice"
+    static let soulConfirmTitle = "Your writing preferences"
 }

@@ -115,25 +115,20 @@ struct MainTabView: View {
                     homeTab
                 }
 
-                // HER-249 — Workspaces wraps Spaces with workspace-aware
-                // chrome. Underlying file/folder UI is unchanged for v1.
-                Tab("Spaces", systemImage: "folder", value: AppTab.workspaces) {
+                Tab("Notes", systemImage: "doc.text", value: AppTab.workspaces) {
                     spacesTab
                 }
 
-                // HER-107 — multi-turn chat. Memory-grounded mode streams over
-                // SSE; fresh mode hits /v1/chat/completions.
+                Tab("Tasks", systemImage: "checklist", value: AppTab.reflect) {
+                    tasksTab
+                }
+
                 Tab("AI", systemImage: "sparkles", value: AppTab.think) {
                     aiTab
                 }
 
-                // HER-235 — the Obsidian-style knowledge graph.
                 Tab("Brain", systemImage: "brain", value: AppTab.brain) {
                     brainTab
-                }
-
-                Tab("Insights", systemImage: "chart.line.uptrend.xyaxis", value: AppTab.reflect) {
-                    insightsTab
                 }
             }
             .environment(\.lvActiveTab, selection.rawValue)
@@ -530,11 +525,11 @@ struct MainTabView: View {
     /// bar, so what you type is what you see.
     static let paletteEntries: [CommandPaletteMatcher.Entry] = [
         .init(id: "tab.home", label: "Home", group: "Tabs", keywords: ["capture", "today"]),
-        .init(id: "tab.workspaces", label: "Spaces", group: "Tabs", keywords: ["files", "folders", "workspace"]),
-        .init(id: "tab.think", label: "AI", group: "Tabs", keywords: ["chat", "ask", "agent"]),
-        .init(id: "tab.brain", label: "Brain", group: "Tabs", keywords: ["graph", "memories"]),
-        .init(id: "tab.reflect", label: "Insights", group: "Tabs", keywords: ["reflect", "analytics"]),
-        .init(id: "settings", label: "Settings", group: "App", keywords: ["preferences", "theme", "account"]),
+        .init(id: "tab.workspaces", label: "Notes", group: "Tabs", keywords: ["files", "folders", "spaces", "vault"]),
+        .init(id: "tab.reflect", label: "Tasks", group: "Tabs", keywords: ["reminders", "todos", "checklist"]),
+        .init(id: "tab.think", label: "AI", group: "Tabs", keywords: ["chat", "ask"]),
+        .init(id: "tab.brain", label: "Brain", group: "Tabs", keywords: ["graph", "memories", "import"]),
+        .init(id: "settings", label: "Settings", group: "App", keywords: ["preferences", "theme", "account", "routines"]),
     ]
 
     /// The Community board. Not a tab: it opens as a sheet, and only when
@@ -570,10 +565,10 @@ struct MainTabView: View {
             Button("Go to…") { showCommandPalette.toggle() }
                 .keyboardShortcut("k", modifiers: .command)
             Button("Home") { selection = .home }.keyboardShortcut("1", modifiers: .command)
-            Button("Spaces") { selection = .workspaces }.keyboardShortcut("2", modifiers: .command)
-            Button("AI") { selection = .think }.keyboardShortcut("3", modifiers: .command)
-            Button("Brain") { selection = .brain }.keyboardShortcut("4", modifiers: .command)
-            Button("Insights") { selection = .reflect }.keyboardShortcut("5", modifiers: .command)
+            Button("Notes") { selection = .workspaces }.keyboardShortcut("2", modifiers: .command)
+            Button("Tasks") { selection = .reflect }.keyboardShortcut("3", modifiers: .command)
+            Button("AI") { selection = .think }.keyboardShortcut("4", modifiers: .command)
+            Button("Brain") { selection = .brain }.keyboardShortcut("5", modifiers: .command)
         }
         .frame(width: 0, height: 0)
         .opacity(0)
@@ -787,6 +782,13 @@ struct MainTabView: View {
             activeVault: { [store = appState.activeVaultStore] in await store.selectedVaultID() },
             entry: $brainEntry
         )
+    }
+
+    private var tasksTab: some View {
+        NavigationStack {
+            TasksListView(vm: TasksListViewModel(client: TasksHTTPClient(client: appState.makeHTTPClient())))
+                .contentMargins(.bottom, 96, for: .scrollContent)
+        }
     }
 
     private var insightsTab: some View {

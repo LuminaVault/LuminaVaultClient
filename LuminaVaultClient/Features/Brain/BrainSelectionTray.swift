@@ -102,22 +102,36 @@ struct BrainSelectionTray: View {
 
     private var actionButtons: some View {
         ForEach(actions, id: \.id) { action in
-            Button(action.label) { onAction(action.id) }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                // The theme's tint wherever the tray is hosted.
-                .tint(palette.primary)
-                // The system ignores tint once disabled and its translucent
-                // fill reads near-black on the dark bar: a disabled action
-                // sits on the elevated surface, same capsule, instead.
-                .background {
-                    if !action.isEnabled {
-                        Capsule().fill(palette.surfaceElevated)
-                    }
-                }
-                .disabled(!action.isEnabled)
-                .accessibilityHint(action.reason ?? "")
-                .accessibilityIdentifier("brain.tray.action.\(Self.key(action.id))")
+            if action.isEnabled {
+                Button(action.label) { onAction(action.id) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .tint(LVDesign.accent)
+                    .accessibilityHint(action.reason ?? "")
+                    .accessibilityIdentifier("brain.tray.action.\(Self.key(action.id))")
+            } else {
+                // High-contrast disabled control matching docs/design/DESIGN.md:
+                // subtle fill, disabled text, hairline border (never low-opacity dark-on-dark).
+                Text(action.label)
+                    .font(LVDesign.buttonLabel)
+                    .foregroundStyle(LVDesign.textDisabled)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 40)
+                    .background(
+                        RoundedRectangle(cornerRadius: LVDesign.radiusSM, style: .continuous)
+                            .fill(LVDesign.bgSubtle)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: LVDesign.radiusSM, style: .continuous)
+                            .strokeBorder(LVDesign.borderHairline, lineWidth: 1)
+                    )
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(action.label)
+                    .accessibilityHint(action.reason ?? "")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAddTraits(.notEnabled)
+                    .accessibilityIdentifier("brain.tray.action.\(Self.key(action.id))")
+            }
         }
     }
 
