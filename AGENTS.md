@@ -1,5 +1,9 @@
 # LuminaVaultClient — Agent Instructions
 
+## UI spec
+
+Treat `../docs/design/DESIGN.md` and `../docs/design/luminavault-design-spec.html` as the canonical UI spec. Primary theme is neutral Graphite dark, with Warm Paper light. The only accent is Mineral Teal. No gradients, sparkles, or box-in-a-box cards.
+
 These rules apply to every agent (Claude, Codex, etc.) working in this repo. They are non-negotiable unless the user explicitly overrides them in-session.
 
 ## 1. Swift 6 Concurrency
