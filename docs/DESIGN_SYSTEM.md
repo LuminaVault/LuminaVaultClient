@@ -599,10 +599,11 @@ Onboarding, the paywall, empty states, `CaptureSheet`, the Quick Assistant card 
 
 ## 14. Motif Kit (identity-deepening pass, 2026-07)
 
-Cross-platform layer that makes the cyanGold identity pervasive. **iOS scope since 2026-09-17: §13.9 surfaces only** — sigil frames, seams and constellation backdrops do not belong on a tab root or in a list. The web app is unaffected. **Kickers and glass cards left the kit on 2027-01-02, on iOS and web** (owner, 2027-01-02: the UI rules in `AGENTS.md`); the code still has both. Same vocabulary on both surfaces; web classes live in `LuminaVaultWebApp/src/lib/theme/palette.css`, iOS counterparts below. All iOS motifs read `palette.*` slots — never hardcode cyan/amber (nebula/solar must keep working).
+Cross-platform layer that makes the cyanGold identity pervasive. **iOS scope since 2026-09-17: §13.9 surfaces only** — sigil frames, seams and constellation backdrops do not belong on a tab root or in a list. The web app is unaffected. **Kickers left the kit on both platforms, and glass cards left it on iOS** (owner, 2027-01-02: the UI rules in `AGENTS.md`); the code still has them. Same vocabulary on both surfaces; web classes live in `LuminaVaultWebApp/src/lib/theme/palette.css`, iOS counterparts below. All iOS motifs read `palette.*` slots — never hardcode cyan/amber (nebula/solar must keep working).
 
 | Motif | iOS | Web |
 |---|---|---|
+| Glass card | *(not for content any more)* | `.lv-glass-card` |
 | Sigil frame (sealed-card corner ticks) | `.lvSigilFrame(cornerRadius:)` | `.lv-sigil-frame` |
 | Vault seam (hairline divider, warm center) | `LVVaultSeam` / `lvVaultSeam()` | `.lv-vault-seam` |
 | Constellation dot grid | `lvConstellationBackdrop(spacing:)` | `.lv-constellation` |
