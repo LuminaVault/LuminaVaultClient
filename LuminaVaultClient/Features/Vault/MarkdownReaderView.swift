@@ -82,6 +82,30 @@ struct MarkdownReaderView: View {
         VaultFileDisplay.title(for: details ?? file)
     }
 
+    /// Removes redundant `# YYYY-MM-DD` H1 lines that duplicate the note title
+    /// and strips orphaned empty bullet markers (`- ` / `• `) from legacy daily templates.
+    static func cleanDailyBody(_ body: String, title: String) -> String {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let lines = body.components(separatedBy: .newlines)
+        var cleaned: [String] = []
+        var sawContent = false
+        for line in lines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if !sawContent && trimmed.hasPrefix("# ") {
+                let heading = trimmed.dropFirst(2).trimmingCharacters(in: .whitespaces).lowercased()
+                if heading == trimmedTitle {
+                    continue
+                }
+            }
+            if trimmed == "-" || trimmed == "•" || trimmed == "*" {
+                continue
+            }
+            if !trimmed.isEmpty { sawContent = true }
+            cleaned.append(line)
+        }
+        return cleaned.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -93,7 +117,7 @@ struct MarkdownReaderView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 16)
-            .padding(.bottom, 40)
+            .padding(.bottom, 96)
             // Reading measure: ~70 characters. A no-op on iPhone portrait;
             // keeps lines readable on iPad and in landscape.
             .frame(maxWidth: 680, alignment: .leading)
@@ -329,7 +353,7 @@ struct MarkdownReaderView: View {
                 if bodyFocused && isMarkdown {
                     ToolbarItemGroup(placement: .keyboard) {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 18) {
+                            HStack(spacing: 16) {
                                 ForEach(MarkdownFormatting.Action.allCases) { action in
                                     Button { format(action) } label: {
                                         Image(systemName: action.systemImage)

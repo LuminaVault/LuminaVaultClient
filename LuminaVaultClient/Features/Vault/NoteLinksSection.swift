@@ -24,7 +24,7 @@ struct NoteLinksSection: View {
                     .foregroundStyle(palette.textSecondary)
             } else if let groups {
                 if groups.isEmpty {
-                    Text("No links yet. Write [[Another note]] to connect notes.")
+                    Text("No backlinks yet.")
                         .font(.footnote)
                         .foregroundStyle(palette.textSecondary)
                 } else {
@@ -37,6 +37,16 @@ struct NoteLinksSection: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Converts a raw vault path like `Notes/2027-01-01.md` to a human-readable title.
+    static func displayTitle(for path: String) -> String {
+        let base = path.split(separator: "/").last.map(String.init) ?? path
+        let withoutExt = base
+            .replacingOccurrences(of: #"\.(md|markdown)$"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: #"[-_]+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return withoutExt.isEmpty ? base : withoutExt
     }
 
     private func list(_ title: String, rows: [NoteLinkGroups.Row], empty: String) -> some View {
@@ -60,11 +70,11 @@ struct NoteLinksSection: View {
                                 Image(systemName: "link")
                                     .font(.caption)
                                     .foregroundStyle(palette.glowPrimary)
-                                Text(path)
+                                Text(Self.displayTitle(for: path))
                                     .font(.subheadline)
                                     .foregroundStyle(palette.textPrimary)
                                     .lineLimit(1)
-                                    .truncationMode(.middle)
+                                    .truncationMode(.tail)
                                 if row.count > 1 {
                                     Text("×\(row.count)")
                                         .font(.caption)
@@ -81,7 +91,7 @@ struct NoteLinksSection: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Open \(path)")
+                        .accessibilityLabel("Open \(Self.displayTitle(for: path))")
                     } else {
                         Text("[[\(row.label)]]")
                             .font(.subheadline)
